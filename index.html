@@ -97,9 +97,13 @@
       <div id="planningSummary" class="muted"></div>
       <ul id="planningList" class="list"></ul>
     </div>
+    <div class="card">
+      <h2>Flood risk <span id="floodBadge" class="badge"></span></h2>
+      <div id="floodSummary" class="muted"></div>
+    </div>
   </div>
   <footer>
-    Data from free public sources: postcodes.io, data.police.uk and planning.data.gov.uk.<br>
+    Data from free public sources: postcodes.io, data.police.uk, planning.data.gov.uk and Environment Agency.<br>
     Crime locations are approximate. Planning data coverage varies by council.<br>
     Built as an early MVP.
   </footer>
@@ -208,6 +212,33 @@ async function search() {
     } else {
       planningSummary.textContent = 'No planning constraints were found at this exact point. This doesn’t mean none exist nearby — coverage varies by council.';
       planningList.innerHTML = '';
+    }
+    let floodCount = null;
+    try {
+      const floodRes = await fetch(`https://environment.data.gov.uk/flood-monitoring/id/floodAreas?lat=${lat}&long=${lng}&dist=2`);
+      if (floodRes.ok) {
+        const floodData = await floodRes.json();
+        floodCount = (floodData.items || []).length;
+      }
+    } catch (e) {}
+    const floodBadge = document.getElementById('floodBadge');
+    const floodSummary = document.getElementById('floodSummary');
+    if (loc.country !== 'England' || floodCount === null) {
+      floodBadge.textContent = 'Unknown';
+      floodBadge.className = 'badge medium';
+      floodSummary.textContent = loc.country !== 'England'
+        ? 'Flood data here only covers England. Please check your national flood risk service.'
+        : 'Flood data could not be loaded just now. Please try again, or check the Environment Agency website.';
+    } else if (floodCount === 0) {
+      floodBadge.textContent = 'Low';
+      floodBadge.className = 'badge low';
+      floodSummary.textContent = 'No flood warning areas found within 2 km. This suggests lower current flood risk, but check the official long-term flood risk service for full details.';
+    } else {
+      const level = floodCount < 3 ? 'Medium' : 'Higher';
+      const levelClass = floodCount < 3 ? 'medium' : 'high';
+      floodBadge.textContent = level;
+      floodBadge.className = `badge ${levelClass}`;
+      floodSummary.textContent = `${floodCount} flood warning area${floodCount > 1 ? 's' : ''} found within 2 km. This means the area is monitored for flooding. Check current warnings on the Environment Agency website.`;
     }
     results.classList.add('show');
   } catch (err) {
