@@ -7,236 +7,237 @@
   <meta name="Generator" content="Cocoa HTML Writer">
   <meta name="CocoaVersion" content="2775.2">
   <style type="text/css">
-    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
+    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; -webkit-text-stroke: #000000}
+    span.s1 {font-kerning: none}
   </style>
 </head>
 <body>
-<p class="p1">&lt;!DOCTYPE html&gt;</p>
-<p class="p1">&lt;html lang="en"&gt;</p>
-<p class="p1">&lt;head&gt;</p>
-<p class="p1">&lt;meta charset="UTF-8"&gt;</p>
-<p class="p1">&lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;</p>
-<p class="p1">&lt;title&gt;StreetFuture — See what’s coming to your street&lt;/title&gt;</p>
-<p class="p1">&lt;style&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>:root {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--bg: #0f172a;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--card: #1e293b;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--text: #f1f5f9;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--muted: #94a3b8;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--accent: #38bdf8;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--green: #4ade80;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--amber: #fbbf24;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--red: #f87171;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>--border: #334155;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>* { box-sizing: border-box; margin: 0; padding: 0; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>body {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>background: var(--bg);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>color: var(--text);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>line-height: 1.5;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>min-height: 100vh;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.container { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>header { text-align: center; margin-bottom: 2.5rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>h1 { font-size: 2.25rem; font-weight: 700; letter-spacing: -0.02em; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>h1 span { color: var(--accent); }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.tagline { color: var(--muted); margin-top: 0.5rem; font-size: 1.05rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.search-box { display: flex; gap: 0.5rem; margin: 1.5rem 0; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>input[type="text"] {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>flex: 1; padding: 0.9rem 1.1rem; font-size: 1.05rem;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>border-radius: 12px; border: 1px solid var(--border);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>background: #0f172a; color: var(--text); outline: none;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>input[type="text"]:focus { border-color: var(--accent); }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>button {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>padding: 0.9rem 1.4rem; font-size: 1.05rem; font-weight: 600;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>border-radius: 12px; border: none; background: var(--accent);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>color: #0f172a; cursor: pointer;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>button:disabled { opacity: 0.6; cursor: not-allowed; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.results { display: none; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.results.show { display: block; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.card {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>background: var(--card); border: 1px solid var(--border);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>border-radius: 16px; padding: 1.25rem 1.4rem; margin-bottom: 1rem;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.card h2 { font-size: 1.15rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.badge {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>font-size: 0.8rem; font-weight: 600;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.badge.low { background: #14532d; color: var(--green); }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.badge.medium { background: #78350f; color: var(--amber); }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.badge.high { background: #7f1d1d; color: var(--red); }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.muted { color: var(--muted); font-size: 0.9rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.list { list-style: none; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.list li { padding: 0.55rem 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.list li:last-child { border-bottom: none; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.error { color: var(--red); text-align: center; margin-top: 1rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>.loading { text-align: center; color: var(--muted); margin-top: 1.5rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>footer { margin-top: 3rem; text-align: center; color: var(--muted); font-size: 0.85rem; }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>a { color: var(--accent); }</p>
-<p class="p1"><span class="Apple-converted-space">  </span>#map { height: 280px; border-radius: 12px; margin-top: 0.75rem; z-index: 1; }</p>
-<p class="p1">&lt;/style&gt;</p>
-<p class="p1">&lt;link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /&gt;</p>
-<p class="p1">&lt;script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"&gt;&lt;/script&gt;</p>
-<p class="p1">&lt;/head&gt;</p>
-<p class="p1">&lt;body&gt;</p>
-<p class="p1">&lt;div class="container"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;header&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;h1&gt;Street&lt;span&gt;Future&lt;/span&gt;&lt;/h1&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;p class="tagline"&gt;Plain-English view of what’s happening around a UK street&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/header&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;div class="search-box"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;input type="text" id="postcode" placeholder="Enter a UK postcode (e.g. SW1A 1AA)" autocomplete="off" /&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;button id="searchBtn" onclick="search()"&gt;Look up&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;div id="loading" class="loading" style="display:none;"&gt;Looking up data…&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;div id="error" class="error"&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;div id="results" class="results"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="card"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;h2&gt;Location&lt;/h2&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;div id="location"&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;div id="map"&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="card"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;h2&gt;Crime &lt;span id="crimeBadge" class="badge"&gt;&lt;/span&gt;&lt;/h2&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;div id="crimeSummary" class="muted"&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;ul id="crimeList" class="list"&gt;&lt;/ul&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="card"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;h2&gt;Planning &amp;amp; constraints&lt;/h2&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;div id="planningSummary" class="muted"&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;ul id="planningList" class="list"&gt;&lt;/ul&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;footer&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>Data from free public sources: postcodes.io, data.police.uk and planning.data.gov.uk.&lt;br&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>Crime locations are approximate. Planning data coverage varies by council.&lt;br&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>Built as an early MVP.</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/footer&gt;</p>
-<p class="p1">&lt;/div&gt;</p>
-<p class="p1">&lt;script&gt;</p>
-<p class="p1">const postcodeInput = document.getElementById('postcode');</p>
-<p class="p1">const searchBtn = document.getElementById('searchBtn');</p>
-<p class="p1">const loading = document.getElementById('loading');</p>
-<p class="p1">const errorEl = document.getElementById('error');</p>
-<p class="p1">const results = document.getElementById('results');</p>
-<p class="p1">let map = null;</p>
-<p class="p1">let marker = null;</p>
-<p class="p1">postcodeInput.addEventListener('keypress', e =&gt; { if (e.key === 'Enter') search(); });</p>
-<p class="p1">async function search() {</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const postcode = postcodeInput.value.trim().toUpperCase().replace(/\s+/g, '');</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if (!postcode) return;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>errorEl.textContent = '';</p>
-<p class="p1"><span class="Apple-converted-space">  </span>results.classList.remove('show');</p>
-<p class="p1"><span class="Apple-converted-space">  </span>loading.style.display = 'block';</p>
-<p class="p1"><span class="Apple-converted-space">  </span>searchBtn.disabled = true;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>try {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const pcRes = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(postcode)}`);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if (!pcRes.ok) throw new Error('Postcode not found. Please check and try again.');</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const pcData = await pcRes.json();</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const loc = pcData.result;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const lat = loc.latitude;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const lng = loc.longitude;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>document.getElementById('location').innerHTML = `&lt;strong&gt;${loc.postcode}&lt;/strong&gt;&lt;br&gt;&lt;span class="muted"&gt;${loc.admin_district || ''} · ${loc.region || loc.country || ''}&lt;/span&gt;`;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if (!map) {</p>
-<p class="p1"><span class="Apple-converted-space">      </span>map = L.map('map').setView([lat, lng], 15);</p>
-<p class="p1"><span class="Apple-converted-space">      </span>L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {</p>
-<p class="p1"><span class="Apple-converted-space">        </span>attribution: '&amp;copy; OpenStreetMap contributors',</p>
-<p class="p1"><span class="Apple-converted-space">        </span>maxZoom: 19</p>
-<p class="p1"><span class="Apple-converted-space">      </span>}).addTo(map);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>} else {</p>
-<p class="p1"><span class="Apple-converted-space">      </span>map.setView([lat, lng], 15);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if (marker) map.removeLayer(marker);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>marker = L.marker([lat, lng]).addTo(map).bindPopup(`&lt;strong&gt;${loc.postcode}&lt;/strong&gt;`).openPopup();</p>
-<p class="p1"><span class="Apple-converted-space">    </span>let crimeHtml = '';</p>
-<p class="p1"><span class="Apple-converted-space">    </span>let crimeCount = 0;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>let sorted = [];</p>
-<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
-<p class="p1"><span class="Apple-converted-space">      </span>const crimeRes = await fetch(`https://data.police.uk/api/crimes-street/all-crime?lat=${lat}&amp;lng=${lng}`);</p>
-<p class="p1"><span class="Apple-converted-space">      </span>if (crimeRes.ok) {</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const crimes = await crimeRes.json();</p>
-<p class="p1"><span class="Apple-converted-space">        </span>crimeCount = crimes.length;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const byCat = {};</p>
-<p class="p1"><span class="Apple-converted-space">        </span>crimes.forEach(c =&gt; { byCat[c.category] = (byCat[c.category] || 0) + 1; });</p>
-<p class="p1"><span class="Apple-converted-space">        </span>sorted = Object.entries(byCat).sort((a,b) =&gt; b[1]-a[1]).slice(0, 8);</p>
-<p class="p1"><span class="Apple-converted-space">        </span>crimeHtml = sorted.map(([cat, n]) =&gt; `&lt;li&gt;${formatCategory(cat)} — ${n}&lt;/li&gt;`).join('');</p>
-<p class="p1"><span class="Apple-converted-space">      </span>}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>} catch (e) {}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const crimeBadge = document.getElementById('crimeBadge');</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const crimeSummary = document.getElementById('crimeSummary');</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const crimeList = document.getElementById('crimeList');</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if (crimeCount === 0) {</p>
-<p class="p1"><span class="Apple-converted-space">      </span>crimeBadge.textContent = 'Quiet';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>crimeBadge.className = 'badge low';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>crimeSummary.textContent = 'This area looks quiet. No street-level crimes were recorded nearby in the latest available month.';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>crimeList.innerHTML = '';</p>
-<p class="p1"><span class="Apple-converted-space">    </span>} else {</p>
-<p class="p1"><span class="Apple-converted-space">      </span>const level = crimeCount &lt; 15 ? 'Low' : crimeCount &lt; 40 ? 'Average' : 'Busy';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>const levelClass = crimeCount &lt; 15 ? 'low' : crimeCount &lt; 40 ? 'medium' : 'high';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>crimeBadge.textContent = level;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>crimeBadge.className = `badge ${levelClass}`;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>const topCat = sorted &amp;&amp; sorted.length ? formatCategory(sorted[0][0]) : null;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>let summary = `There were ${crimeCount} street-level crimes recorded nearby in the latest month. `;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>if (crimeCount &lt; 15) {</p>
-<p class="p1"><span class="Apple-converted-space">        </span>summary += 'This is relatively low for a typical UK street.';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>} else if (crimeCount &lt; 40) {</p>
-<p class="p1"><span class="Apple-converted-space">        </span>summary += 'This is about average for many UK streets.';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>} else {</p>
-<p class="p1"><span class="Apple-converted-space">        </span>summary += 'This is higher than most UK streets.';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>}</p>
-<p class="p1"><span class="Apple-converted-space">      </span>if (topCat) {</p>
-<p class="p1"><span class="Apple-converted-space">        </span>summary += ` The most common type was ${topCat.toLowerCase()}.`;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>}</p>
-<p class="p1"><span class="Apple-converted-space">      </span>crimeSummary.textContent = summary;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>crimeList.innerHTML = crimeHtml;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>let planningHtml = '';</p>
-<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
-<p class="p1"><span class="Apple-converted-space">      </span>const planRes = await fetch(`https://www.planning.data.gov.uk/entity.json?latitude=${lat}&amp;longitude=${lng}&amp;limit=15`);</p>
-<p class="p1"><span class="Apple-converted-space">      </span>if (planRes.ok) {</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const planData = await planRes.json();</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const entities = planData.entities || planData || [];</p>
-<p class="p1"><span class="Apple-converted-space">        </span>if (Array.isArray(entities) &amp;&amp; entities.length) {</p>
-<p class="p1"><span class="Apple-converted-space">          </span>planningHtml = entities.slice(0, 10).map(e =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const name = e.name || e.reference || e.dataset || 'Planning item';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const dataset = e.dataset || '';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const status = e.status ? ` · ${e.status}` : '';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>return `&lt;li&gt;${escapeHtml(name)}${status}&lt;br&gt;&lt;span class="muted"&gt;${escapeHtml(dataset)}&lt;/span&gt;&lt;/li&gt;`;</p>
-<p class="p1"><span class="Apple-converted-space">          </span>}).join('');</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p1"><span class="Apple-converted-space">      </span>}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>} catch (e) {}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const planningSummary = document.getElementById('planningSummary');</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const planningList = document.getElementById('planningList');</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if (planningHtml) {</p>
-<p class="p1"><span class="Apple-converted-space">      </span>const count = (planningHtml.match(/&lt;li&gt;/g) || []).length;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>planningSummary.textContent = count === 1<span class="Apple-converted-space"> </span></p>
-<p class="p1"><span class="Apple-converted-space">        </span>? 'There is 1 planning constraint or record near this location. This could affect what can be built or changed nearby.'</p>
-<p class="p1"><span class="Apple-converted-space">        </span>: `There are ${count} planning constraints or records near this location. These can affect what can be built or changed in the area.`;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>planningList.innerHTML = planningHtml;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>} else {</p>
-<p class="p1"><span class="Apple-converted-space">      </span>planningSummary.textContent = 'No planning constraints were found at this exact point. This doesn’t mean none exist nearby — coverage varies by council.';</p>
-<p class="p1"><span class="Apple-converted-space">      </span>planningList.innerHTML = '';</p>
-<p class="p1"><span class="Apple-converted-space">    </span>}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>results.classList.add('show');</p>
-<p class="p1"><span class="Apple-converted-space">  </span>} catch (err) {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>errorEl.textContent = err.message || 'Something went wrong. Please try again.';</p>
-<p class="p1"><span class="Apple-converted-space">  </span>} finally {</p>
-<p class="p1"><span class="Apple-converted-space">    </span>loading.style.display = 'none';</p>
-<p class="p1"><span class="Apple-converted-space">    </span>searchBtn.disabled = false;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1">}</p>
-<p class="p1">function formatCategory(cat) { return cat.replace(/-/g, ' ').replace(/\b\w/g, l =&gt; l.toUpperCase()); }</p>
-<p class="p1">function escapeHtml(str) {</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if (!str) return '';</p>
-<p class="p1"><span class="Apple-converted-space">  </span>return String(str).replace(/[&amp;&lt;&gt;"']/g, s =&gt; ({'&amp;':'&amp;amp;','&lt;':'&amp;lt;','&gt;':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[s]));</p>
-<p class="p1">}</p>
-<p class="p1">&lt;/script&gt;</p>
-<p class="p1">&lt;/body&gt;</p>
-<p class="p1">&lt;/html&gt;</p>
+<p class="p1"><span class="s1">&lt;!DOCTYPE html&gt;</span></p>
+<p class="p1"><span class="s1">&lt;html lang="en"&gt;</span></p>
+<p class="p1"><span class="s1">&lt;head&gt;</span></p>
+<p class="p1"><span class="s1">&lt;meta charset="UTF-8"&gt;</span></p>
+<p class="p1"><span class="s1">&lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;</span></p>
+<p class="p1"><span class="s1">&lt;title&gt;StreetFuture — See what’s coming to your street&lt;/title&gt;</span></p>
+<p class="p1"><span class="s1">&lt;style&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>:root {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--bg: #0f172a;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--card: #1e293b;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--text: #f1f5f9;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--muted: #94a3b8;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--accent: #38bdf8;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--green: #4ade80;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--amber: #fbbf24;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--red: #f87171;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>--border: #334155;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>* { box-sizing: border-box; margin: 0; padding: 0; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>body {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>background: var(--bg);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>color: var(--text);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>line-height: 1.5;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>min-height: 100vh;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.container { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>header { text-align: center; margin-bottom: 2.5rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>h1 { font-size: 2.25rem; font-weight: 700; letter-spacing: -0.02em; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>h1 span { color: var(--accent); }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.tagline { color: var(--muted); margin-top: 0.5rem; font-size: 1.05rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.search-box { display: flex; gap: 0.5rem; margin: 1.5rem 0; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>input[type="text"] {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>flex: 1; padding: 0.9rem 1.1rem; font-size: 1.05rem;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>border-radius: 12px; border: 1px solid var(--border);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>background: #0f172a; color: var(--text); outline: none;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>input[type="text"]:focus { border-color: var(--accent); }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>button {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>padding: 0.9rem 1.4rem; font-size: 1.05rem; font-weight: 600;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>border-radius: 12px; border: none; background: var(--accent);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>color: #0f172a; cursor: pointer;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>button:disabled { opacity: 0.6; cursor: not-allowed; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.results { display: none; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.results.show { display: block; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.card {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>background: var(--card); border: 1px solid var(--border);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>border-radius: 16px; padding: 1.25rem 1.4rem; margin-bottom: 1rem;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.card h2 { font-size: 1.15rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.badge {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>font-size: 0.8rem; font-weight: 600;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.badge.low { background: #14532d; color: var(--green); }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.badge.medium { background: #78350f; color: var(--amber); }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.badge.high { background: #7f1d1d; color: var(--red); }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.muted { color: var(--muted); font-size: 0.9rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.list { list-style: none; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.list li { padding: 0.55rem 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.list li:last-child { border-bottom: none; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.error { color: var(--red); text-align: center; margin-top: 1rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>.loading { text-align: center; color: var(--muted); margin-top: 1.5rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>footer { margin-top: 3rem; text-align: center; color: var(--muted); font-size: 0.85rem; }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>a { color: var(--accent); }</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>#map { height: 280px; border-radius: 12px; margin-top: 0.75rem; z-index: 1; }</span></p>
+<p class="p1"><span class="s1">&lt;/style&gt;</span></p>
+<p class="p1"><span class="s1">&lt;link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /&gt;</span></p>
+<p class="p1"><span class="s1">&lt;script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"&gt;&lt;/script&gt;</span></p>
+<p class="p1"><span class="s1">&lt;/head&gt;</span></p>
+<p class="p1"><span class="s1">&lt;body&gt;</span></p>
+<p class="p1"><span class="s1">&lt;div class="container"&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;header&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;h1&gt;Street&lt;span&gt;Future&lt;/span&gt;&lt;/h1&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;p class="tagline"&gt;Plain-English view of what’s happening around a UK street&lt;/p&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;/header&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;div class="search-box"&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;input type="text" id="postcode" placeholder="Enter a UK postcode (e.g. SW1A 1AA)" autocomplete="off" /&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;button id="searchBtn" onclick="search()"&gt;Look up&lt;/button&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;div id="loading" class="loading" style="display:none;"&gt;Looking up data…&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;div id="error" class="error"&gt;&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;div id="results" class="results"&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;div class="card"&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;h2&gt;Location&lt;/h2&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;div id="location"&gt;&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;div id="map"&gt;&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;div class="card"&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;h2&gt;Crime &lt;span id="crimeBadge" class="badge"&gt;&lt;/span&gt;&lt;/h2&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;div id="crimeSummary" class="muted"&gt;&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;ul id="crimeList" class="list"&gt;&lt;/ul&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;div class="card"&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;h2&gt;Planning &amp;amp; constraints&lt;/h2&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;div id="planningSummary" class="muted"&gt;&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>&lt;ul id="planningList" class="list"&gt;&lt;/ul&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;footer&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>Data from free public sources: postcodes.io, data.police.uk and planning.data.gov.uk.&lt;br&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>Crime locations are approximate. Planning data coverage varies by council.&lt;br&gt;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>Built as an early MVP.</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>&lt;/footer&gt;</span></p>
+<p class="p1"><span class="s1">&lt;/div&gt;</span></p>
+<p class="p1"><span class="s1">&lt;script&gt;</span></p>
+<p class="p1"><span class="s1">const postcodeInput = document.getElementById('postcode');</span></p>
+<p class="p1"><span class="s1">const searchBtn = document.getElementById('searchBtn');</span></p>
+<p class="p1"><span class="s1">const loading = document.getElementById('loading');</span></p>
+<p class="p1"><span class="s1">const errorEl = document.getElementById('error');</span></p>
+<p class="p1"><span class="s1">const results = document.getElementById('results');</span></p>
+<p class="p1"><span class="s1">let map = null;</span></p>
+<p class="p1"><span class="s1">let marker = null;</span></p>
+<p class="p1"><span class="s1">postcodeInput.addEventListener('keypress', e =&gt; { if (e.key === 'Enter') search(); });</span></p>
+<p class="p1"><span class="s1">async function search() {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>const postcode = postcodeInput.value.trim().toUpperCase().replace(/\s+/g, '');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>if (!postcode) return;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>errorEl.textContent = '';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>results.classList.remove('show');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>loading.style.display = 'block';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>searchBtn.disabled = true;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>try {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const pcRes = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(postcode)}`);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>if (!pcRes.ok) throw new Error('Postcode not found. Please check and try again.');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const pcData = await pcRes.json();</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const loc = pcData.result;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const lat = loc.latitude;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const lng = loc.longitude;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>document.getElementById('location').innerHTML = `&lt;strong&gt;${loc.postcode}&lt;/strong&gt;&lt;br&gt;&lt;span class="muted"&gt;${loc.admin_district || ''} · ${loc.region || loc.country || ''}&lt;/span&gt;`;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>if (!map) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>map = L.map('map').setView([lat, lng], 15);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>attribution: '&amp;copy; OpenStreetMap contributors',</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>maxZoom: 19</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>}).addTo(map);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>} else {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>map.setView([lat, lng], 15);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>if (marker) map.removeLayer(marker);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>marker = L.marker([lat, lng]).addTo(map).bindPopup(`&lt;strong&gt;${loc.postcode}&lt;/strong&gt;`).openPopup();</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>let crimeHtml = '';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>let crimeCount = 0;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>let sorted = [];</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>try {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>const crimeRes = await fetch(`https://data.police.uk/api/crimes-street/all-crime?lat=${lat}&amp;lng=${lng}`);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>if (crimeRes.ok) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>const crimes = await crimeRes.json();</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>crimeCount = crimes.length;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>const byCat = {};</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>crimes.forEach(c =&gt; { byCat[c.category] = (byCat[c.category] || 0) + 1; });</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>sorted = Object.entries(byCat).sort((a,b) =&gt; b[1]-a[1]).slice(0, 8);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>crimeHtml = sorted.map(([cat, n]) =&gt; `&lt;li&gt;${formatCategory(cat)} — ${n}&lt;/li&gt;`).join('');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>} catch (e) {}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const crimeBadge = document.getElementById('crimeBadge');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const crimeSummary = document.getElementById('crimeSummary');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const crimeList = document.getElementById('crimeList');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>if (crimeCount === 0) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>crimeBadge.textContent = 'Quiet';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>crimeBadge.className = 'badge low';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>crimeSummary.textContent = 'This area looks quiet. No street-level crimes were recorded nearby in the latest available month.';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>crimeList.innerHTML = '';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>} else {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>const level = crimeCount &lt; 15 ? 'Low' : crimeCount &lt; 40 ? 'Average' : 'Busy';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>const levelClass = crimeCount &lt; 15 ? 'low' : crimeCount &lt; 40 ? 'medium' : 'high';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>crimeBadge.textContent = level;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>crimeBadge.className = `badge ${levelClass}`;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>const topCat = sorted &amp;&amp; sorted.length ? formatCategory(sorted[0][0]) : null;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>let summary = `There were ${crimeCount} street-level crimes recorded nearby in the latest month. `;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>if (crimeCount &lt; 15) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>summary += 'This is relatively low for a typical UK street.';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>} else if (crimeCount &lt; 40) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>summary += 'This is about average for many UK streets.';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>} else {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>summary += 'This is higher than most UK streets.';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>if (topCat) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>summary += ` The most common type was ${topCat.toLowerCase()}.`;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>crimeSummary.textContent = summary;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>crimeList.innerHTML = crimeHtml;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>let planningHtml = '';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>try {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>const planRes = await fetch(`https://www.planning.data.gov.uk/entity.json?latitude=${lat}&amp;longitude=${lng}&amp;limit=15`);</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>if (planRes.ok) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>const planData = await planRes.json();</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>const entities = planData.entities || planData || [];</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>if (Array.isArray(entities) &amp;&amp; entities.length) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">          </span>planningHtml = entities.slice(0, 10).map(e =&gt; {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">            </span>const name = e.name || e.reference || e.dataset || 'Planning item';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">            </span>const dataset = e.dataset || '';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">            </span>const status = e.status ? ` · ${e.status}` : '';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">            </span>return `&lt;li&gt;${escapeHtml(name)}${status}&lt;br&gt;&lt;span class="muted"&gt;${escapeHtml(dataset)}&lt;/span&gt;&lt;/li&gt;`;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">          </span>}).join('');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>} catch (e) {}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const planningSummary = document.getElementById('planningSummary');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>const planningList = document.getElementById('planningList');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>if (planningHtml) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>const count = (planningHtml.match(/&lt;li&gt;/g) || []).length;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>planningSummary.textContent = count === 1<span class="Apple-converted-space"> </span></span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>? 'There is 1 planning constraint or record near this location. This could affect what can be built or changed nearby.'</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">        </span>: `There are ${count} planning constraints or records near this location. These can affect what can be built or changed in the area.`;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>planningList.innerHTML = planningHtml;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>} else {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>planningSummary.textContent = 'No planning constraints were found at this exact point. This doesn’t mean none exist nearby — coverage varies by council.';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">      </span>planningList.innerHTML = '';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>}</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>results.classList.add('show');</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>} catch (err) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>errorEl.textContent = err.message || 'Something went wrong. Please try again.';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>} finally {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>loading.style.display = 'none';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">    </span>searchBtn.disabled = false;</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
+<p class="p1"><span class="s1">}</span></p>
+<p class="p1"><span class="s1">function formatCategory(cat) { return cat.replace(/-/g, ' ').replace(/\b\w/g, l =&gt; l.toUpperCase()); }</span></p>
+<p class="p1"><span class="s1">function escapeHtml(str) {</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>if (!str) return '';</span></p>
+<p class="p1"><span class="s1"><span class="Apple-converted-space">  </span>return String(str).replace(/[&amp;&lt;&gt;"']/g, s =&gt; ({'&amp;':'&amp;amp;','&lt;':'&amp;lt;','&gt;':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[s]));</span></p>
+<p class="p1"><span class="s1">}</span></p>
+<p class="p1"><span class="s1">&lt;/script&gt;</span></p>
+<p class="p1"><span class="s1">&lt;/body&gt;</span></p>
+<p class="p1"><span class="s1">&lt;/html&gt;</span></p>
 </body>
 </html>
