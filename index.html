@@ -59,6 +59,9 @@
   .badge.low { background: #14532d; color: var(--green); }
   .badge.medium { background: #78350f; color: var(--amber); }
   .badge.high { background: #7f1d1d; color: var(--red); }
+  .years { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; }
+  .years span { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.25rem 0.5rem; text-align: center; font-size: 0.75rem; color: var(--muted); }
+  .years b { display: block; font-size: 0.95rem; color: var(--text); }
   .badge:empty { display: none; }
   .actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
   button.small { padding: 0.5rem 0.9rem; font-size: 0.9rem; background: var(--border); color: var(--text); }
@@ -84,7 +87,7 @@
 <div class="container">
   <header>
     <h1>Street<span>Future</span></h1>
-    <p class="tagline">See what could be built near you, and what’s under the ground</p>
+    <p class="tagline">What could be built near you, what’s under the ground, and how local services are doing</p>
   </header>
   <div class="search-box">
     <input type="text" id="postcode" placeholder="Enter a UK postcode (e.g. SW1A 1AA)" autocomplete="off" />
@@ -131,6 +134,17 @@
       <div id="floodLive" class="muted" style="margin-top:0.5rem"></div>
     </div>
     <div class="card">
+      <h2>Schools</h2>
+      <div id="schoolText" class="muted"></div>
+      <ul id="schoolList" class="list"></ul>
+    </div>
+    <div class="card">
+      <h2>A&amp;E waiting times</h2>
+      <div id="aeText" class="muted"></div>
+      <ul id="aeList" class="list"></ul>
+      <div class="muted" style="margin-top:0.6rem">Waiting times are only one part of how a hospital is doing. See inspection ratings at <a href="https://www.cqc.org.uk" target="_blank" rel="noopener">the Care Quality Commission</a>.</div>
+    </div>
+    <div class="card">
       <h2>What’s under the ground</h2>
       <h3>Radon gas <span id="radonBadge" class="badge"></span></h3>
       <div id="radonText" class="muted"></div>
@@ -145,6 +159,7 @@
   <footer>
     Contains public sector information licensed under the Open Government Licence v3.0, from data.police.uk, planning.data.gov.uk, postcodes.io and the Environment Agency.<br>
     Contains British Geological Survey materials © UKRI 2026, including the UKHSA and BGS Indicative Atlas of Radon. Contains Mining Remediation Authority information © Mining Remediation Authority 2026. Both under the Open Government Licence v3.0.<br>
+    School data from the Department for Education and A&amp;E data from NHS England, under the Open Government Licence v3.0.<br>
     Contains HM Land Registry data © Crown copyright and database right 2026.<br>
     A guide only, not a property survey or legal search. Coverage varies by council and police force.<br>
     Built as an early MVP.
@@ -176,7 +191,7 @@ const el = id => document.getElementById(id);
 const gbp = n => '£' + Math.round(n).toLocaleString('en-GB');
 const niceDate = d => new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 const miles = m => m < 160 ? 'under 0.1 miles' : (m / 1609.34).toFixed(1) + ' miles';
-const FACTS = ['sites', 'price', 'flood', 'radon', 'coal', 'pits', 'crime', 'planning'];
+const FACTS = ['sites', 'price', 'schools', 'ae', 'flood', 'radon', 'coal', 'pits', 'crime', 'planning'];
 let facts = {};
 function setFact(key, text) {
   facts[key] = text;
@@ -193,7 +208,8 @@ function metresBetween(aLat, aLng, bLat, bLng) {
 }
 function loadExtras(loc) {
   const id = ++runId;
-  return Promise.all([loadSites(loc, id), loadPrices(loc, id), loadWarnings(loc, id), loadFloodAreas(loc, id), loadGround(loc, id)]).then(() => {
+  loadHospitals(loc);
+  return Promise.all([loadSites(loc, id), loadPrices(loc, id), loadWarnings(loc, id), loadFloodAreas(loc, id), loadGround(loc, id), loadSchools(loc, id)]).then(() => {
     if (id === runId && !FACTS.some(k => facts[k])) el('glance').innerHTML = '<li class="muted">No data could be loaded just now. Please try again.</li>';
   });
 }
@@ -443,6 +459,275 @@ async function loadPits(loc, id) {
   } catch (e) {
     if (id === runId) { badge.textContent = 'Unknown'; badge.className = 'badge medium'; text.textContent = 'Mine and quarry data could not be loaded just now. Please try again.'; }
   }
+}
+// ---- Schools ----
+const DFE = 'https://api.education.gov.uk/statistics/v1/data-sets/';
+const DFE_SETS = { pupils: '019e7403-4523-7749-b530-159f451dd83c', ks2: '019afee4-e5d0-72f9-9a8f-d7a1a56eac1d', ks4: '19e39901-a96c-be76-b9c2-6af54ae076d2' };
+const YEAR_IDS = { '48QRU': 'R', NCngD: 1, '75RPX': 2, p43yS: 3, IS4PB: 4, iGFX6: 5, LiAtW: 6, '6gJHr': 7, '0yMsT': 8, HPayz: 9, w7VBb: 10, olrlm: 11, '93D84': 12, dhxa0: 13 };
+const YEARS = ['R', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+// England figures for summer 2026 (DfE). The GCSE figure is provisional.
+const NATIONAL = { year: 2026, ks2: 63, ks4: 46.3 };
+// State-funded mainstream schools only: community, aided, controlled, foundation, academies, free schools.
+const MAINSTREAM = ['01', '02', '03', '05', '28', '34', '35', '40', '41'];
+async function dfeQuery(set, urn, filters, indicators) {
+  const r = await fetch(DFE + DFE_SETS[set] + '/query', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({ criteria: { and: [{ locations: { eq: { level: 'SCH', urn } } }, ...filters] }, indicators, page: 1, pageSize: 200 })
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return (await r.json()).results || [];
+}
+const isNum = v => v !== undefined && v !== '' && !isNaN(v);
+async function pupilsByYear(urn) {
+  // Year groups are published only by sex and by full-time or part-time, so add them up.
+  const rows = await dfeQuery('pupils', urn, [{ filters: { in: Object.keys(YEAR_IDS) } }, { filters: { in: ['6gvzr', '0yKxT'] } }, { filters: { in: ['0yxeT', 'EYdgq'] } }], ['SdYrV']);
+  const out = { years: {}, period: '' };
+  rows.forEach(x => {
+    const y = Object.values(x.filters).map(f => YEAR_IDS[f]).find(v => v !== undefined), n = x.values.SdYrV;
+    if (y !== undefined && isNum(n) && +n > 0) { out.years[y] = (out.years[y] || 0) + +n; out.period = x.timePeriod.period; }
+  });
+  return out;
+}
+async function examResults(urn, kind) {
+  const all = f => ({ filters: { eq: f } });
+  const rows = kind === 'ks2'
+    ? await dfeQuery('ks2', urn, ['PyBQe', 'EXcPq', 'UZhjR'].map(all), ['IwjBz'])
+    : await dfeQuery('ks4', urn, ['5Kydi', 'mws9K', 'WCb2b', 'TaYuP', '9b64v'].map(all), ['dDo0Z']);
+  const key = kind === 'ks2' ? 'IwjBz' : 'dDo0Z';
+  return rows.map(x => ({ year: +x.timePeriod.period.slice(-4), v: x.values[key] })).filter(x => isNum(x.v)).sort((a, b) => b.year - a.year);
+}
+async function schoolsNear(loc, miles) {
+  const lat = loc.latitude, lng = loc.longitude, dy = miles * 1609 / 111320, dx = dy / Math.cos(lat * Math.PI / 180);
+  const ring = [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a, b]) => (lng + a * dx).toFixed(5) + ' ' + (lat + b * dy).toFixed(5)).join(',');
+  const j = await getJson('https://www.planning.data.gov.uk/entity.json?dataset=educational-establishment&limit=500&geometry_relation=intersects&geometry=' + encodeURIComponent('POLYGON((' + ring + '))'));
+  return (j.entities || []).filter(s => !s['end-date'] && MAINSTREAM.includes(String(s['educational-establishment-type']).padStart(2, '0'))).map(s => {
+    const p = /POINT \(([-\d.]+) ([-\d.]+)\)/.exec(s.point || '');
+    return p && { urn: String(s.reference), name: s.name, dist: metresBetween(lat, lng, +p[2], +p[1]) };
+  }).filter(Boolean).sort((a, b) => a.dist - b.dist);
+}
+async function loadSchools(loc, id) {
+  const text = el('schoolText'), box = el('schoolList');
+  box.innerHTML = ''; text.textContent = 'Loading…';
+  if (loc.country !== 'England') { text.textContent = 'School data here only covers England.'; return; }
+  try {
+    const primary = [], secondary = [], seen = new Set();
+    for (const miles of [3, 9]) {
+      const list = (await schoolsNear(loc, miles)).filter(s => !seen.has(s.urn)).slice(0, 36);
+      for (let i = 0; i < list.length && (primary.length < 3 || secondary.length < 2); i += 12) {
+        const batch = list.slice(i, i + 12);
+        batch.forEach(s => seen.add(s.urn));
+        await Promise.all(batch.map(async s => { Object.assign(s, await pupilsByYear(s.urn).catch(() => ({ years: {}, failed: true }))); }));
+        if (id !== runId) return;
+        batch.forEach(s => { if (s.years[4] || s.years[6] || s.years.R) primary.push(s); if (s.years[9] || s.years[10]) secondary.push(s); });
+      }
+      if (primary.length >= 1 && secondary.length >= 1) break;
+    }
+    const near = (a, n) => a.sort((x, y) => x.dist - y.dist).slice(0, n);
+    const p = near(primary, 3), s = near(secondary, 2);
+    if (!p.length && !s.length) throw new Error('none');
+    await Promise.all([...p.map(async x => { x.res = await examResults(x.urn, 'ks2').catch(() => null); }), ...s.map(async x => { x.res4 = await examResults(x.urn, 'ks4').catch(() => null); })]);
+    if (id !== runId) return;
+    text.innerHTML = 'The nearest state schools, with pupils in each year group. These are pupils on the roll, <strong>not free places</strong>: ask the school or council about places.';
+    const line = (res, what, nat) => !res ? 'Results could not be loaded.' : !res.length ? 'No results published.' :
+      `<strong>${escapeHtml(res[0].v)}%</strong> ${what} in ${res[0].year}` + (res[0].year === NATIONAL.year ? ` (England: ${nat}%)` : '') +
+      (res.length > 1 ? '. Before that: ' + res.slice(1).map(r => `${escapeHtml(r.v)}% in ${r.year}`).join(', ') : '') + '.';
+    const card = (x, exam) => {
+      const ys = YEARS.filter(y => x.years[y]);
+      return `<li>${escapeHtml(x.name)}<br><span class="muted">${miles(x.dist)} away</span>
+        <div class="years">${ys.map(y => `<span><b>${x.years[y]}</b>${y === 'R' ? 'Rec' : 'Y' + y}</span>`).join('')}</div>
+        <span class="muted">${exam} <a href="https://reports.ofsted.gov.uk/search?q=${encodeURIComponent(x.urn)}" target="_blank" rel="noopener">Ofsted report</a></span></li>`;
+    };
+    box.innerHTML = (p.length ? '<li><strong>Primary</strong></li>' + p.map(x => card(x, line(x.res, 'met the expected standard in reading, writing and maths', NATIONAL.ks2))).join('') : '') +
+      (s.length ? '<li><strong>Secondary</strong></li>' + s.map(x => card(x, line(x.res4, 'got grade 5 or above in GCSE English and maths', NATIONAL.ks4))).join('') : '');
+    if (p[0] || s[0]) setFact('schools', 'Nearest state schools: ' + [p[0], s[0]].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).map(x => `${x.name} (${miles(x.dist)})`).join(' and '));
+  } catch (e) {
+    if (id === runId) text.textContent = 'School data could not be loaded just now. Please try again.';
+  }
+}
+// ---- Hospitals: NHS England, provisional figures by hospital, November 2026 ----
+const AE_MONTH = 'November 2026', AE_ENGLAND = { within4: 60, over12: 11 };
+const AE = `St Peter's Hospital, Chertsey|8395|4455|1515|51.3778|-0.5270
+King George Hospital, Ilford|5470|2150|1030|51.5805|0.1121
+Queen's Hospital, Romford|11395|3480|1415|51.5686|0.1791
+Barnsley Hospital|10325|3355|445|53.5592|-1.4995
+Newham General Hospital|7755|3945|1220|51.5228|0.0347
+The Royal London Hospital|10440|5030|1575|51.5190|-0.0581
+Whipps Cross University Hospital|9855|3225|1430|51.5788|0.0027
+Bedford Hospital|8605|3520|755|52.1287|-0.4722
+Luton and Dunstable University Hospital|13520|4405|485|51.8943|-0.4742
+Blackpool Victoria Hospital|6220|4155|1675|53.8207|-3.0163
+Bolton Hospital|9085|4225|1235|53.5540|-2.4299
+Bradford Royal Infirmary|9255|3290|955|53.8060|-1.7947
+Bristol Royal Infirmary|7385|3780|515|51.4592|-2.5961
+Southmead Hospital, Bristol|9995|4525|730|51.4948|-2.5910
+Weston General Hospital|4870|1005|240|51.3223|-2.9714
+Stoke Mandeville Hospital|11640|4305|1330|51.7980|-0.8020
+Calderdale Royal Hospital|8700|1785|390|53.7048|-1.8575
+Huddersfield Royal Infirmary|8205|1555|555|53.6555|-1.8163
+Addenbrooke's Hospital, Cambridge|12495|5995|1515|52.1750|0.1406
+Chelsea and Westminster Hospital|4770|1805|435|51.4843|-0.1816
+West Middlesex University Hospital|8160|3470|675|51.4736|-0.3244
+Chesterfield Royal Hospital|8220|4435|940|53.2359|-1.3942
+Countess of Chester Hospital|5990|3025|1385|53.2088|-2.8979
+Darlington Memorial Hospital|6210|2530|675|54.5304|-1.5637
+University Hospital of North Durham|7560|3090|910|54.7885|-1.5938
+Croydon University Hospital|13930|5670|1435|51.3891|-0.1088
+Darent Valley Hospital|12460|3545|1120|51.4350|0.2587
+Bassetlaw Hospital|6670|1455|405|53.3166|-1.1103
+Doncaster Royal Infirmary|10630|3625|890|53.5308|-1.1089
+Dorset County Hospital|5145|1825|590|50.7129|-2.4469
+Macclesfield District General Hospital|4785|2385|730|53.2623|-2.1411
+Queen Elizabeth The Queen Mother Hospital, Margate|7105|3340|1270|51.3781|1.3894
+William Harvey Hospital, Ashford|7250|3610|1415|51.1415|0.9162
+Royal Blackburn Hospital|13940|4720|1895|53.7356|-2.4627
+Colchester Hospital|7370|3370|1110|51.9102|0.8992
+Ipswich Hospital|9600|1860|810|52.0569|1.1979
+Conquest Hospital, Hastings|5905|2115|720|50.8852|0.5673
+Eastbourne District General Hospital|6390|2605|805|50.7870|0.2711
+Lister Hospital, Stevenage|10105|5230|1365|51.9242|-0.2119
+Epsom Hospital|5735|1930|685|51.3255|-0.2732
+St Helier Hospital|7245|2480|925|51.3802|-0.1837
+Frimley Park Hospital|13885|5185|1310|51.3197|-0.7420
+Wexham Park Hospital|15935|5095|1330|51.5320|-0.5740
+Queen Elizabeth Hospital, Gateshead|5995|2720|495|54.9394|-1.5808
+George Eliot Hospital|8220|2320|1020|52.5126|-1.4784
+Gloucestershire Royal Hospital|10920|5295|1575|51.8664|-2.2321
+Great Western Hospital, Swindon|8240|4195|1275|51.5385|-1.7272
+St Thomas' Hospital|11440|5040|230|51.4980|-0.1189
+Basingstoke and North Hampshire Hospital|6105|3945|640|51.2806|-1.1099
+Royal Hampshire County Hospital|5755|2455|275|51.0617|-1.3292
+Harrogate District Hospital|5335|2020|320|53.9938|-1.5176
+Homerton University Hospital|12265|3665|90|51.5506|-0.0461
+Hull Royal Infirmary|12295|5815|1595|53.7441|-0.3582
+Charing Cross Hospital|5700|2925|815|51.4870|-0.2199
+St Mary's Hospital, Paddington|7600|3075|685|51.5170|-0.1735
+St Mary's Hospital, Isle of Wight|5495|1245|645|50.7108|-1.3014
+James Paget University Hospital|7540|2760|685|52.5617|1.7180
+Kettering General Hospital|11130|4320|1270|52.4028|-0.7413
+King's College Hospital|9040|4535|1120|51.4681|-0.0939
+Princess Royal University Hospital, Orpington|6545|3585|960|51.3662|0.0592
+Kingston Hospital|7935|5060|1470|51.4148|-0.2826
+Chorley and South Ribble Hospital|2260|985|395|53.6658|-2.6366
+Royal Preston Hospital|10760|3625|1125|53.7915|-2.7068
+Leeds General Infirmary|13035|3730|540|53.8015|-1.5517
+St James's University Hospital, Leeds|9250|4040|1480|53.8069|-1.5204
+Queen Elizabeth Hospital, Woolwich|9580|5750|1820|51.4782|0.0501
+University Hospital Lewisham|7470|4425|1125|51.4530|-0.0179
+Royal Liverpool University Hospital|10825|4350|1820|53.4095|-2.9648
+Aintree University Hospital|8270|4915|1715|53.4663|-2.9311
+Ealing Hospital|4575|2415|725|51.5076|-0.3455
+Northwick Park Hospital|11075|5515|1840|51.5754|-0.3220
+Maidstone Hospital|8975|2260|680|51.2737|0.4840
+Tunbridge Wells Hospital|9715|3170|1280|51.1485|0.3075
+Manchester Royal Infirmary|11105|4305|625|53.4625|-2.2277
+North Manchester General Hospital|9600|4410|810|53.5179|-2.2295
+Wythenshawe Hospital|10250|4835|795|53.3879|-2.2932
+Medway Maritime Hospital|11400|4745|1405|51.3799|0.5421
+Southport and Formby District General Hospital|5010|2300|1085|53.6336|-2.9788
+Whiston Hospital|10840|5535|2545|53.4205|-2.7850
+Leighton Hospital|7565|3715|1405|53.1177|-2.4759
+Dewsbury and District Hospital|6575|2120|350|53.7023|-1.6519
+Pinderfields General Hospital|10880|5265|1830|53.6924|-1.4886
+Basildon Hospital|11220|5335|1520|51.5584|0.4518
+Broomfield Hospital, Chelmsford|8015|3865|1225|51.7747|0.4660
+Southend Hospital|9705|4380|1145|51.5538|0.6886
+Milton Keynes University Hospital|9435|4745|1180|52.0264|-0.7358
+Norfolk and Norwich University Hospital|13305|4505|825|52.6176|1.2212
+Warrington Hospital|7615|3990|1995|53.3940|-2.6107
+Cumberland Infirmary|5095|2790|770|54.8965|-2.9578
+West Cumberland Hospital|3870|1650|205|54.5301|-3.5626
+University Hospital of North Tees|5455|3610|550|54.5829|-1.3476
+Hinchingbrooke Hospital|6585|2275|235|52.3334|-0.2027
+Peterborough City Hospital|11510|5350|1565|52.5839|-0.2794
+Northampton General Hospital|14615|4690|1715|52.2361|-0.8838
+Fairfield General Hospital|6205|2225|700|53.6004|-2.2556
+Royal Oldham Hospital|11295|5250|1570|53.5540|-2.1207
+Salford Royal Hospital|9605|5060|1450|53.4876|-2.3234
+Diana, Princess of Wales Hospital, Grimsby|5570|2935|1065|53.5449|-0.0963
+Scunthorpe General Hospital|5270|2380|780|53.5876|-0.6676
+Northumbria Specialist Emergency Care Hospital|11315|2625|40|55.0741|-1.5695
+Queen's Medical Centre, Nottingham|20270|7770|2705|52.9438|-1.1860
+Horton General Hospital, Banbury|4480|1070|25|52.0535|-1.3369
+John Radcliffe Hospital, Oxford|12005|3650|425|51.7639|-1.2198
+Queen Alexandra Hospital, Portsmouth|15055|5310|2205|50.8503|-1.0699
+Royal Berkshire Hospital|15090|4845|1055|51.4510|-0.9593
+Royal Cornwall Hospital, Truro|7170|3740|1245|50.2667|-5.0915
+North Devon District Hospital|5525|2695|620|51.0922|-4.0505
+Royal Devon and Exeter Hospital|9120|4200|545|50.7167|-3.5067
+Barnet Hospital|10080|2405|1165|51.6506|-0.2146
+North Middlesex Hospital|9985|4015|1445|51.6131|-0.0737
+Royal Free Hospital|8635|2535|1110|51.5532|-0.1653
+Royal Surrey County Hospital|8385|3230|665|51.2410|-0.6074
+Royal United Hospital, Bath|9590|4120|1515|51.3917|-2.3912
+Salisbury District Hospital|4925|2000|145|51.0439|-1.7898
+Midland Metropolitan University Hospital|12880|5990|930|52.4913|-1.9498
+Northern General Hospital, Sheffield|9345|5020|655|53.4098|-1.4560
+King's Mill Hospital|11385|5045|1215|53.1346|-1.2336
+Musgrove Park Hospital, Taunton|7480|3785|340|51.0116|-3.1217
+Yeovil District Hospital|4895|1900|120|50.9448|-2.6347
+James Cook University Hospital|7815|3385|230|54.5518|-1.2148
+South Tyneside District Hospital|4495|1475|65|54.9712|-1.4285
+Sunderland Royal Hospital|10330|4065|300|54.9022|-1.4103
+Warwick Hospital|9040|2930|520|52.2900|-1.5832
+St George's Hospital, Tooting|10175|3445|795|51.4267|-0.1757
+Stepping Hill Hospital|8885|3655|1270|53.3838|-2.1320
+East Surrey Hospital|11015|5000|1180|51.2192|-0.1620
+Tameside General Hospital|9635|3720|1275|53.4915|-2.0714
+Russells Hall Hospital, Dudley|10550|3085|1440|52.5019|-2.1177
+Hillingdon Hospital|5370|2700|515|51.5261|-0.4612
+Royal Victoria Infirmary, Newcastle|16915|6215|505|54.9802|-1.6189
+Princess Alexandra Hospital, Harlow|8505|3115|1100|51.7713|0.0873
+Queen Elizabeth Hospital, King's Lynn|6865|3045|1065|52.7566|0.4467
+Rotherham General Hospital|10390|3645|600|53.4140|-1.3429
+New Cross Hospital, Wolverhampton|15095|3850|1485|52.5997|-2.0955
+Princess Royal Hospital, Telford|6475|3615|1235|52.7121|-2.5115
+Royal Shrewsbury Hospital|4990|2665|1105|52.7093|-2.7937
+Torbay Hospital|7285|2970|1015|50.4823|-3.5538
+Lincoln County Hospital|9400|3550|1540|53.2336|-0.5196
+Pilgrim Hospital, Boston|7155|2785|1225|52.9911|-0.0100
+University College Hospital, London|22680|6230|855|51.5249|-0.1369
+Southampton General Hospital|13900|4380|1000|50.9330|-1.4351
+Good Hope Hospital|9590|3890|1415|52.5674|-1.8120
+Heartlands Hospital, Birmingham|14100|5965|1885|52.4802|-1.8300
+Queen Elizabeth Hospital, Birmingham|8200|4960|1605|52.4502|-1.9418
+University Hospital Coventry|16265|5400|1720|52.4212|-1.4384
+Poole Hospital|7975|2930|825|50.7220|-1.9731
+Royal Bournemouth Hospital|10150|3890|1245|50.7475|-1.8205
+Derriford Hospital, Plymouth|9090|5215|1455|50.4167|-4.1137
+Princess Royal Hospital, Haywards Heath|3150|1665|485|50.9911|-0.0903
+Royal Sussex County Hospital|6470|3370|1035|50.8195|-0.1181
+St Richard's Hospital, Chichester|6920|3460|1065|50.8435|-0.7680
+Worthing Hospital|9050|4005|1100|50.8167|-0.3634
+Queen's Hospital, Burton|7450|3785|905|52.8178|-1.6564
+Royal Derby Hospital|15580|7165|2855|52.9104|-1.5135
+Leicester Royal Infirmary|27250|10820|2660|52.6268|-1.1360
+Furness General Hospital|3665|1355|285|54.1364|-3.2079
+Royal Lancaster Infirmary|5440|2605|835|54.0427|-2.7992
+County Hospital, Stafford|4475|1685|320|52.8113|-2.0978
+Royal Stoke University Hospital|10450|5455|1605|53.0033|-2.2118
+Walsall Manor Hospital|10215|3480|865|52.5823|-1.9989
+Watford General Hospital|9575|2725|720|51.6489|-0.4042
+West Suffolk Hospital|8475|3570|1030|52.2317|0.7092
+Whittington Hospital|7300|2090|740|51.5665|-0.1391
+Arrowe Park Hospital|8390|4315|1470|53.3696|-3.0968
+Alexandra Hospital, Redditch|5445|2845|930|52.2798|-1.9121
+Worcestershire Royal Hospital|8710|4035|1440|52.1912|-2.1812
+Royal Albert Edward Infirmary, Wigan|6940|2955|650|53.5578|-2.6291
+Hereford County Hospital|6545|2690|780|52.0585|-2.7078
+Scarborough General Hospital|4805|2575|745|54.2817|-0.4348
+York Hospital|7500|4020|715|53.9690|-1.0843`.split('\n').map(l => { const [name, total, over4, over12, lat, lng] = l.split('|'); return { name, total: +total, over4: +over4, over12: +over12, lat: +lat, lng: +lng }; });
+function loadHospitals(loc) {
+  const text = el('aeText'), list = el('aeList');
+  list.innerHTML = '';
+  if (loc.country !== 'England') { text.textContent = 'A&E figures here only cover England.'; return; }
+  const near = AE.map(h => ({ ...h, dist: metresBetween(loc.latitude, loc.longitude, h.lat, h.lng) })).sort((a, b) => a.dist - b.dist).slice(0, 3);
+  text.textContent = `The nearest major A&Es, using provisional NHS figures for ${AE_MONTH}. Across England, ${AE_ENGLAND.within4}% of patients were admitted, transferred or sent home within 4 hours and ${AE_ENGLAND.over12}% waited over 12 hours. Distances are in a straight line.`;
+  list.innerHTML = near.map(h => {
+    const w = Math.round((1 - h.over4 / h.total) * 100), t = Math.round(h.over12 / h.total * 100);
+    return `<li>${escapeHtml(h.name)}<br><span class="muted">${miles(h.dist)} away · <strong>${w}%</strong> admitted, transferred or sent home within 4 hours · <strong>${t}%</strong> there over 12 hours</span></li>`;
+  }).join('');
+  const h = near[0];
+  setFact('ae', `Nearest major A&E: ${h.name} (${miles(h.dist)}), ${Math.round((1 - h.over4 / h.total) * 100)}% seen within 4 hours in ${AE_MONTH}`);
 }
 let map = null;
 let marker = null;
