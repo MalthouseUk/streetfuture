@@ -99,6 +99,11 @@
       <div class="actions"><button class="small" id="shareBtn" onclick="shareReport()">Share</button><button class="small" onclick="window.print()">Print or save PDF</button></div>
     </div>
     <div class="card">
+      <h2>At a glance</h2>
+      <ul id="glance" class="list"></ul>
+      <div class="muted" style="margin-top:0.6rem">We show the facts rather than a score, because these sources measure different things.</div>
+    </div>
+    <div class="card">
       <h2>What could be built nearby <span id="sitesBadge" class="badge medium"></span></h2>
       <div id="sitesSummary" class="muted"></div>
       <ul id="sitesList" class="list"></ul>
@@ -106,6 +111,7 @@
     <div class="card">
       <h2>Sold prices <span id="priceBadge" class="badge"></span></h2>
       <div id="priceSummary" class="muted"></div>
+      <div id="priceTrend" class="muted" style="margin-top:0.5rem"></div>
       <ul id="priceList" class="list"></ul>
     </div>
     <div class="card">
@@ -157,8 +163,14 @@ const el = id => document.getElementById(id);
 const gbp = n => '£' + Math.round(n).toLocaleString('en-GB');
 const niceDate = d => new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 const miles = m => m < 160 ? 'under 0.1 miles' : (m / 1609.34).toFixed(1) + ' miles';
-async function getJson(url) {
-  const r = await fetch(url);
+const FACTS = ['sites', 'price', 'flood', 'crime', 'planning'];
+let facts = {};
+function setFact(key, text) {
+  facts[key] = text;
+  el('glance').innerHTML = FACTS.map(k => facts[k] ? `<li>${escapeHtml(facts[k])}</li>` : '').join('') || '<li class="muted">Loading…</li>';
+}
+async function getJson(url, ms = 15000) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -168,7 +180,9 @@ function metresBetween(aLat, aLng, bLat, bLng) {
 }
 function loadExtras(loc) {
   const id = ++runId;
-  return Promise.all([loadSites(loc, id), loadPrices(loc, id), loadWarnings(loc, id)]);
+  return Promise.all([loadSites(loc, id), loadPrices(loc, id), loadWarnings(loc, id), loadFloodAreas(loc, id)]).then(() => {
+    if (id === runId && !FACTS.some(k => facts[k])) el('glance').innerHTML = '<li class="muted">No data could be loaded just now. Please try again.</li>';
+  });
 }
 async function loadSites(loc, id) {
   const badge = el('sitesBadge'), summary = el('sitesSummary'), list = el('sitesList');
@@ -181,26 +195,36 @@ async function loadSites(loc, id) {
     const ring = [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a, b]) => (lng + a * dx).toFixed(5) + ' ' + (lat + b * dy).toFixed(5)).join(',');
     const data = await getJson('https://www.planning.data.gov.uk/entity.json?dataset=brownfield-land&limit=300&geometry_relation=intersects&geometry=' + encodeURIComponent('POLYGON((' + ring + '))'));
     if (id !== runId) return;
-    const sites = (data.entities || []).filter(s => !s['end-date']).map(s => {
+    const found = (data.entities || []).filter(s => !s['end-date']).map(s => {
       const p = /POINT \(([-\d.]+) ([-\d.]+)\)/.exec(s.point || '');
       if (!p) return null;
       const homes = Number(s['maximum-net-dwellings'] || s['minimum-net-dwellings'] || 0);
       return { lat: +p[2], lng: +p[1], homes, address: s['site-address'] || s.name || 'Unnamed site', status: s['planning-permission-status'],
         entered: s['entry-date'], dist: metresBetween(lat, lng, +p[2], +p[1]) };
-    }).filter(s => s && s.dist <= R).sort((a, b) => a.dist - b.dist);
+    }).filter(s => s && s.dist <= R);
+    const byAddress = {};
+    found.forEach(s => { const k = s.address.toLowerCase().trim(), o = byAddress[k]; if (!o || (s.entered || '') > (o.entered || '')) byAddress[k] = s; });
+    const since = new Date(); since.setFullYear(since.getFullYear() - 3);
+    const sites = Object.values(byAddress);
+    sites.forEach(s => { s.recent = !!s.entered && new Date(s.entered) >= since; });
+    sites.sort((a, b) => b.recent - a.recent || a.dist - b.dist);
     if (!sites.length) {
+      setFact('sites', 'No brownfield housing sites listed within a mile');
       summary.textContent = 'No sites on the council’s brownfield register were found within a mile. Other developments may still be planned, so check the council’s planning website too.';
       return;
     }
-    const homes = sites.reduce((t, s) => t + s.homes, 0);
+    const recent = sites.filter(s => s.recent), old = sites.length - recent.length;
+    const homes = recent.reduce((t, s) => t + s.homes, 0);
     const label = { 'permissioned': 'Has permission', 'not-permissioned': 'No permission yet', 'pending-decision': 'Decision pending' };
     badge.textContent = sites.length + (sites.length === 1 ? ' site' : ' sites');
-    summary.textContent = `${sites.length} site${sites.length === 1 ? ' is' : 's are'} listed by the council as suitable for housing within a mile` +
-      (homes ? `, with room for up to about ${homes.toLocaleString('en-GB')} homes. ` : '. ') +
-      'Some may already be built, and some may never be.';
-    list.innerHTML = sites.slice(0, 8).map(s => `<li>${escapeHtml(s.address)}<br><span class="muted">${miles(s.dist)} away${s.homes ? ' · up to ' + s.homes + (s.homes === 1 ? ' home' : ' homes') : ''} · ${label[s.status] || 'Permission not stated'}${s.entered ? ' · listed ' + niceDate(s.entered) : ''}</span></li>`).join('') +
-      (sites.length > 8 ? `<li class="muted">Plus ${sites.length - 8} more, shown on the map.</li>` : '');
-    siteLayer = L.layerGroup(sites.map(s => L.circleMarker([s.lat, s.lng], { radius: 7, color: '#b45309', fillColor: '#fbbf24', fillOpacity: 0.9, weight: 2 })
+    const recentText = `${recent.length} site${recent.length === 1 ? '' : 's'} listed by the council for possible housing within a mile in the last three years` +
+      (homes ? `, with room for up to about ${homes.toLocaleString('en-GB')} homes` : '');
+    summary.textContent = (recent.length ? recentText : 'No sites within a mile were listed in the last three years') + '.' +
+      (old ? ` ${old} older listing${old === 1 ? '' : 's'} may already be built.` : '') + ' Being listed does not mean a site will be built on.';
+    setFact('sites', recent.length ? recentText : `No new housing sites listed within a mile in the last three years${old ? ` (${old} older)` : ''}`);
+    list.innerHTML = sites.slice(0, 8).map(s => `<li>${escapeHtml(s.address)}<br><span class="muted">${miles(s.dist)} away${s.homes ? ' · up to ' + s.homes + (s.homes === 1 ? ' home' : ' homes') : ''} · ${label[s.status] || 'Permission not stated'}${s.entered ? ' · listed ' + niceDate(s.entered) + (s.recent ? '' : ', may already be built') : ''}</span></li>`).join('') +
+      (sites.length > 8 ? `<li class="muted">Plus ${sites.length - 8} more, shown on the map. Orange is recent, grey is older.</li>` : '');
+    siteLayer = L.layerGroup(sites.map(s => L.circleMarker([s.lat, s.lng], { radius: 7, color: s.recent ? '#b45309' : '#64748b', fillColor: s.recent ? '#fbbf24' : '#cbd5e1', fillOpacity: 0.9, weight: 2 })
       .bindPopup(escapeHtml(s.address) + (s.homes ? '<br>Up to ' + s.homes + (s.homes === 1 ? ' home' : ' homes') : '')))).addTo(map);
   } catch (e) {
     if (id === runId) summary.textContent = 'Housing site data could not be loaded just now. Please try again.';
@@ -208,7 +232,7 @@ async function loadSites(loc, id) {
 }
 async function loadPrices(loc, id) {
   const badge = el('priceBadge'), summary = el('priceSummary'), list = el('priceList');
-  badge.textContent = ''; list.innerHTML = ''; summary.textContent = 'Loading…';
+  badge.textContent = ''; list.innerHTML = ''; summary.textContent = 'Loading…'; el('priceTrend').textContent = '';
   if (loc.country !== 'England' && loc.country !== 'Wales') { summary.textContent = 'Sold prices here only cover England and Wales.'; return; }
   try {
     const near = await getJson(`https://api.postcodes.io/postcodes/${encodeURIComponent(loc.postcode)}/nearest?radius=400&limit=30`);
@@ -217,7 +241,7 @@ async function loadPrices(loc, id) {
     const q = `PREFIX lrppi: <http://landregistry.data.gov.uk/def/ppi/> PREFIX lrcommon: <http://landregistry.data.gov.uk/def/common/>
 SELECT DISTINCT ?t ?paon ?saon ?street ?amount ?date WHERE { VALUES ?pc {${codes.map(c => '"' + c + '"').join(' ')}}
 ?a lrcommon:postcode ?pc. ?t lrppi:propertyAddress ?a; lrppi:pricePaid ?amount; lrppi:transactionDate ?date; lrppi:transactionCategory lrppi:standardPricePaidTransaction.
-OPTIONAL{?a lrcommon:paon ?paon} OPTIONAL{?a lrcommon:saon ?saon} OPTIONAL{?a lrcommon:street ?street}} ORDER BY DESC(?date) LIMIT 200`;
+OPTIONAL{?a lrcommon:paon ?paon} OPTIONAL{?a lrcommon:saon ?saon} OPTIONAL{?a lrcommon:street ?street}} ORDER BY DESC(?date) LIMIT 400`;
     const data = await getJson('https://landregistry.data.gov.uk/landregistry/query?output=json&query=' + encodeURIComponent(q));
     if (id !== runId) return;
     const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
@@ -227,15 +251,42 @@ OPTIONAL{?a lrcommon:paon ?paon} OPTIONAL{?a lrcommon:saon ?saon} OPTIONAL{?a lr
     const cutoff = new Date(); cutoff.setFullYear(cutoff.getFullYear() - 2);
     const recent = sales.filter(s => new Date(s.date) >= cutoff).map(s => s.price).sort((a, b) => a - b);
     if (recent.length >= 5) {
-      const m = recent.length >> 1, median = recent.length % 2 ? recent[m] : (recent[m - 1] + recent[m]) / 2;
+      const med = a => { const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+      const median = med(recent);
       badge.textContent = gbp(median) + ' median';
       summary.textContent = `Half of the ${recent.length} homes sold close by in the last two years went for more than ${gbp(median)}, and half for less. This mixes all sizes and types of home.`;
+      setFact('price', `${gbp(median)} median sold price close by over the last two years`);
+      const start = new Date(cutoff); start.setFullYear(start.getFullYear() - 2);
+      const before = sales.filter(s => new Date(s.date) < cutoff && new Date(s.date) >= start).map(s => s.price).sort((a, b) => a - b);
+      if (recent.length >= 15 && before.length >= 15) {
+        const pct = Math.round((median / med(before) - 1) * 100);
+        el('priceTrend').textContent = (Math.abs(pct) < 3 ? 'That is about the same as' : `That is ${Math.abs(pct)}% ${pct > 0 ? 'higher' : 'lower'} than`) +
+          ` the two years before (${before.length} sales). Part of any change can come from different homes being sold.`;
+      }
     } else {
       summary.textContent = 'There have been too few recent sales close by to give a typical price. The latest sales are below.';
     }
     list.innerHTML = sales.slice(0, 6).map(s => `<li>${escapeHtml(s.address)} — ${gbp(s.price)}<br><span class="muted">${niceDate(s.date)}</span></li>`).join('');
   } catch (e) {
     if (id === runId) summary.textContent = 'Sold prices could not be loaded just now. Please try again.';
+  }
+}
+async function loadFloodAreas(loc, id) {
+  const badge = el('floodBadge'), summary = el('floodSummary');
+  badge.textContent = ''; summary.textContent = 'Loading… this source can be slow.';
+  if (loc.country !== 'England') { summary.textContent = 'Flood data here only covers England. Please check your national flood risk service.'; return; }
+  try {
+    const data = await getJson(`https://environment.data.gov.uk/flood-monitoring/id/floodAreas?lat=${loc.latitude}&long=${loc.longitude}&dist=2`, 25000);
+    if (id !== runId) return;
+    const n = (data.items || []).length;
+    badge.textContent = n ? `${n} warning area${n > 1 ? 's' : ''}` : 'No warning areas';
+    badge.className = n ? 'badge medium' : 'badge low';
+    summary.textContent = n
+      ? `${n} flood warning area${n > 1 ? 's' : ''} found within 2 km. This means parts of the area are monitored for flooding, not that this street will flood.`
+      : 'No flood warning areas found within 2 km. This is not a full flood risk assessment. Check the official long-term flood risk service for the property itself.';
+    setFact('flood', n ? `${n} flood warning area${n > 1 ? 's' : ''} within 2 km` : 'No flood warning areas within 2 km');
+  } catch (e) {
+    if (id === runId) { badge.textContent = 'Unknown'; badge.className = 'badge medium'; summary.textContent = 'Flood data could not be loaded just now. Please try again, or check the Environment Agency website.'; }
   }
 }
 async function loadWarnings(loc, id) {
@@ -254,10 +305,11 @@ async function loadWarnings(loc, id) {
   }
 }
 async function shareReport() {
+  const text = ['StreetFuture: ' + document.title.split(' — ')[0], ...FACTS.map(k => facts[k]).filter(Boolean).map(f => '• ' + f)].join('\n');
   const btn = el('shareBtn');
   try {
-    if (navigator.share) await navigator.share({ title: document.title, url: location.href });
-    else { await navigator.clipboard.writeText(location.href); btn.textContent = 'Link copied'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
+    if (navigator.share) await navigator.share({ title: document.title, text, url: location.href });
+    else { await navigator.clipboard.writeText(text + '\n' + location.href); btn.textContent = 'Summary copied'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
   } catch (e) {}
 }
 let map = null;
@@ -293,7 +345,7 @@ async function search() {
     let crimeCount = null;
     let sorted = [];
     try {
-      const crimeRes = await fetch(`https://data.police.uk/api/crimes-street/all-crime?lat=${lat}&lng=${lng}`);
+      const crimeRes = await fetch(`https://data.police.uk/api/crimes-street/all-crime?lat=${lat}&lng=${lng}`, { signal: AbortSignal.timeout(8000) });
       if (crimeRes.ok) {
         const crimes = await crimeRes.json();
         crimeCount = crimes.length;
@@ -330,7 +382,7 @@ async function search() {
     let planningHtml = '';
     let planningOk = false;
     try {
-      const planRes = await fetch(`https://www.planning.data.gov.uk/entity.json?latitude=${lat}&longitude=${lng}&limit=50&${Object.keys(CONSTRAINTS).map(d => 'dataset=' + d).join('&')}`);
+      const planRes = await fetch(`https://www.planning.data.gov.uk/entity.json?latitude=${lat}&longitude=${lng}&limit=50&${Object.keys(CONSTRAINTS).map(d => 'dataset=' + d).join('&')}`, { signal: AbortSignal.timeout(8000) });
       if (planRes.ok) {
         const planData = await planRes.json();
         planningOk = true;
@@ -361,31 +413,10 @@ async function search() {
         : 'No planning constraints were found at this exact point. This doesn’t mean none exist nearby — coverage varies by council.';
       planningList.innerHTML = '';
     }
-    let floodCount = null;
-    try {
-      const floodRes = await fetch(`https://environment.data.gov.uk/flood-monitoring/id/floodAreas?lat=${lat}&long=${lng}&dist=2`);
-      if (floodRes.ok) {
-        const floodData = await floodRes.json();
-        floodCount = (floodData.items || []).length;
-      }
-    } catch (e) {}
-    const floodBadge = document.getElementById('floodBadge');
-    const floodSummary = document.getElementById('floodSummary');
-    if (loc.country !== 'England' || floodCount === null) {
-      floodBadge.textContent = 'Unknown';
-      floodBadge.className = 'badge medium';
-      floodSummary.textContent = loc.country !== 'England'
-        ? 'Flood data here only covers England. Please check your national flood risk service.'
-        : 'Flood data could not be loaded just now. Please try again, or check the Environment Agency website.';
-    } else if (floodCount === 0) {
-      floodBadge.textContent = 'No warning areas';
-      floodBadge.className = 'badge low';
-      floodSummary.textContent = 'No flood warning areas found within 2 km. This is not a full flood risk assessment. Check the official long-term flood risk service for the property itself.';
-    } else {
-      floodBadge.textContent = `${floodCount} warning area${floodCount > 1 ? 's' : ''}`;
-      floodBadge.className = 'badge medium';
-      floodSummary.textContent = `${floodCount} flood warning area${floodCount > 1 ? 's' : ''} found within 2 km. This means parts of the area are monitored for flooding, not that this street will flood. Check current warnings on the Environment Agency website.`;
-    }
+    facts = {};
+    setFact('crime', crimeCount === null ? '' : `${crimeCount} street-level crime${crimeCount === 1 ? '' : 's'} recorded within about a mile in the latest month`);
+    const constraintCount = (planningHtml.match(/<li>/g) || []).length;
+    setFact('planning', constraintCount ? `${constraintCount} planning constraint${constraintCount === 1 ? '' : 's'} at this exact spot` : '');
     results.classList.add('show');
     map.invalidateSize();
     map.setView([lat, lng], 14);
