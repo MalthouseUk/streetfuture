@@ -225,27 +225,3 @@ function escapeHtml(str) {
 </script>
 </body>
 </html>
-    const planningList = document.getElementById('planningList');
-    if (planningHtml) {
-      planningSummary.textContent = 'Nearby planning constraints and records found:';
-      planningList.innerHTML = planningHtml;
-    } else {
-      planningSummary.textContent = 'No planning constraints or records returned for this exact point. Coverage varies by council.';
-      planningList.innerHTML = '';
-    }
-    results.classList.add('show');
-  } catch (err) {
-    errorEl.textContent = err.message || 'Something went wrong. Please try again.';
-  } finally {
-    loading.style.display = 'none';
-    searchBtn.disabled = false;
-  }
-}
-function formatCategory(cat) { return cat.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase()); }
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
-}
-</script>
-</body>
-</html>
