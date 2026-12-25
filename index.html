@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="See what could be built near any postcode in England, plus sold prices, crime, flood warnings and planning constraints. Free, no sign-up.">
+<meta name="description" content="See what could be built near any postcode in England, plus old mines, radon, flood warnings, sold prices and crime. Free, no sign-up.">
 <title>StreetFuture — See what’s coming to your street</title>
 <style>
   :root {
@@ -50,6 +50,7 @@
     border-radius: 16px; padding: 1.25rem 1.4rem; margin-bottom: 1rem;
   }
   .card h2 { font-size: 1.15rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+  .card h3 { font-size: 1rem; margin: 1rem 0 0.35rem; display: flex; align-items: center; gap: 0.5rem; }
   .badge {
     display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px;
     font-size: 0.8rem; font-weight: 600;
@@ -83,7 +84,7 @@
 <div class="container">
   <header>
     <h1>Street<span>Future</span></h1>
-    <p class="tagline">See what could be built near you, plus prices, crime and flood warnings</p>
+    <p class="tagline">See what could be built near you, and what’s under the ground</p>
   </header>
   <div class="search-box">
     <input type="text" id="postcode" placeholder="Enter a UK postcode (e.g. SW1A 1AA)" autocomplete="off" />
@@ -129,9 +130,21 @@
       <div id="floodSummary" class="muted"></div>
       <div id="floodLive" class="muted" style="margin-top:0.5rem"></div>
     </div>
+    <div class="card">
+      <h2>What’s under the ground</h2>
+      <h3>Radon gas <span id="radonBadge" class="badge"></span></h3>
+      <div id="radonText" class="muted"></div>
+      <h3>Coal mine entries <span id="coalBadge" class="badge"></span></h3>
+      <div id="coalText" class="muted"></div>
+      <h3>Old mines and quarries <span id="pitBadge" class="badge"></span></h3>
+      <div id="pitText" class="muted"></div>
+      <ul id="pitList" class="list"></ul>
+      <div class="muted" style="margin-top:0.9rem">Before you buy, check the exact address: <a href="https://www.ukradon.org" target="_blank" rel="noopener">UKradon</a> for radon, and the <a href="https://datamine-cauk.hub.arcgis.com/" target="_blank" rel="noopener">Mining Remediation Authority map</a> for coal.</div>
+    </div>
   </div>
   <footer>
     Contains public sector information licensed under the Open Government Licence v3.0, from data.police.uk, planning.data.gov.uk, postcodes.io and the Environment Agency.<br>
+    Contains British Geological Survey materials © UKRI 2026, including the UKHSA and BGS Indicative Atlas of Radon. Contains Mining Remediation Authority information © Mining Remediation Authority 2026. Both under the Open Government Licence v3.0.<br>
     Contains HM Land Registry data © Crown copyright and database right 2026.<br>
     A guide only, not a property survey or legal search. Coverage varies by council and police force.<br>
     Built as an early MVP.
@@ -163,7 +176,7 @@ const el = id => document.getElementById(id);
 const gbp = n => '£' + Math.round(n).toLocaleString('en-GB');
 const niceDate = d => new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 const miles = m => m < 160 ? 'under 0.1 miles' : (m / 1609.34).toFixed(1) + ' miles';
-const FACTS = ['sites', 'price', 'flood', 'crime', 'planning'];
+const FACTS = ['sites', 'price', 'flood', 'radon', 'coal', 'pits', 'crime', 'planning'];
 let facts = {};
 function setFact(key, text) {
   facts[key] = text;
@@ -180,7 +193,7 @@ function metresBetween(aLat, aLng, bLat, bLng) {
 }
 function loadExtras(loc) {
   const id = ++runId;
-  return Promise.all([loadSites(loc, id), loadPrices(loc, id), loadWarnings(loc, id), loadFloodAreas(loc, id)]).then(() => {
+  return Promise.all([loadSites(loc, id), loadPrices(loc, id), loadWarnings(loc, id), loadFloodAreas(loc, id), loadGround(loc, id)]).then(() => {
     if (id === runId && !FACTS.some(k => facts[k])) el('glance').innerHTML = '<li class="muted">No data could be loaded just now. Please try again.</li>';
   });
 }
@@ -311,6 +324,125 @@ async function shareReport() {
     if (navigator.share) await navigator.share({ title: document.title, text, url: location.href });
     else { await navigator.clipboard.writeText(text + '\n' + location.href); btn.textContent = 'Summary copied'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
   } catch (e) {}
+}
+// ---- Ground risks: radon, coal mine entries, old mines and quarries ----
+const COAL_TILES = 'https://tiles-eu1.arcgis.com/Qn4lKcPDVHNivEyr/arcgis/rest/services/Mine_Entries_2026/MapServer/tile/13/';
+const COAL = { x: -9597137.348713825, y: 4470073.533885086, res: 9.534013127054047 };
+let coalMapOk = null;
+let pitLayer = null;
+async function coalPixels(row, col) {
+  // Tiles beyond the edge of the coal map (for example Cornwall) do not exist, so they hold no entries.
+  const S = 256 * COAL.res, left = COAL.x + col * S, top = COAL.y - row * S;
+  if (left > 633740 || left + S < 165007 || top < 125148 || top - S > 904434) return [];
+  const r = await fetch(COAL_TILES + row + '/' + col, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const img = await createImageBitmap(await r.blob());
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, 256, 256).data, out = [];
+  for (let k = 3; k < d.length; k += 4) if (d[k] > 100) out.push((k - 3) / 4);
+  return out;
+}
+// Distance in metres to the nearest marked coal mine entry within R, or null if none.
+async function nearestCoalEntry(e, n, R) {
+  // Check a tile in Barnsley that must contain entries, so a blank map is never read as "none".
+  if (!coalMapOk) coalMapOk = coalPixels(1664, 4110).then(p => { if (!p.length) throw new Error('blank map'); }).catch(err => { coalMapOk = null; throw err; });
+  await coalMapOk;
+  const S = 256 * COAL.res, jobs = [];
+  for (let row = Math.floor((COAL.y - n - R) / S); row <= Math.floor((COAL.y - n + R) / S); row++)
+    for (let col = Math.floor((e - R - COAL.x) / S); col <= Math.floor((e + R - COAL.x) / S); col++)
+      jobs.push(coalPixels(row, col).then(px => px.reduce((m, p) =>
+        Math.min(m, Math.hypot(COAL.x + col * S + (p % 256 + 0.5) * COAL.res - e, COAL.y - row * S - (Math.floor(p / 256) + 0.5) * COAL.res - n)), Infinity)));
+  const best = Math.min(...await Promise.all(jobs));
+  return best <= R ? best : null;
+}
+async function oldPits(e, n, R) {
+  const w = 21, half = 165 * w / 2, found = {}, steps = [-960, 0, 960];
+  await Promise.all(steps.flatMap(a => steps.map(async b => {
+    const E = e + a, N = n + b;
+    const j = await getJson('https://map.bgs.ac.uk/arcgis/services/GeoIndex_Onshore/minerals_wms/MapServer/WMSServer?service=WMS&version=1.3.0&request=GetFeatureInfo&layers=Mines.and.quarries&query_layers=Mines.and.quarries&styles=&crs=EPSG:27700&feature_count=200&info_format=' +
+      encodeURIComponent('application/geo+json') + `&width=${w}&height=${w}&i=10&j=10&bbox=${[E - half, N - half, E + half, N + half].join(',')}`);
+    (j.features || []).forEach(f => { const p = f.properties; found[p.BGS_REFERENCE || p.OBJECTID] = p; });
+  })));
+  return Object.values(found).map(p => ({ name: p.PIT_NAME, status: p.PIT_STATUS, dE: +p.EASTING - e, dN: +p.NORTHING - n }))
+    .map(p => ({ ...p, dist: Math.hypot(p.dE, p.dN) })).filter(p => p.dist <= R).sort((a, b) => a.dist - b.dist);
+}
+async function loadGround(loc, id) {
+  if (pitLayer) { pitLayer.remove(); pitLayer = null; }
+  await Promise.all([loadRadon(loc, id), loadCoal(loc, id), loadPits(loc, id)]);
+}
+const inBritain = loc => ['England', 'Wales', 'Scotland'].includes(loc.country) && loc.eastings && loc.northings;
+async function loadRadon(loc, id) {
+  const badge = el('radonBadge'), text = el('radonText');
+  badge.textContent = ''; text.textContent = 'Loading…';
+  if (!inBritain(loc)) { text.textContent = 'Radon data here only covers Great Britain.'; return; }
+  try {
+    const j = await getJson(`https://map.bgs.ac.uk/arcgis/rest/services/GeoIndex_Onshore/radon/MapServer/0/query?f=json&geometry=${loc.eastings},${loc.northings}&geometryType=esriGeometryPoint&inSR=27700&spatialRel=esriSpatialRelIntersects&outFields=Description&returnGeometry=false`);
+    if (id !== runId) return;
+    const d = (j.features || []).map(f => f.attributes.Description || '')[0] || '';
+    const m = /Maximum radon potential is ([^.]+?)\s*%/i.exec(d);
+    if (m) {
+      const band = m[1].replace(/greater than/i, 'over').replace(/\s*-\s*/, '–').trim() + '%';
+      badge.textContent = band; badge.className = 'badge medium';
+      text.textContent = `In the highest-risk part of this 1 km square, ${band} of homes are estimated to be at or above the radon Action Level. Your home may be in a lower band, and only a test shows its actual level.`;
+      setFact('radon', `Radon: ${band} of homes at or above the Action Level in the highest-risk part of this 1 km square`);
+    } else if (/less than 1\s*%/i.test(d)) {
+      badge.textContent = 'Under 1%'; badge.className = 'badge low';
+      text.textContent = 'This 1 km square is in the lowest radon band: fewer than 1% of homes are estimated to be at or above the Action Level.';
+      setFact('radon', 'Radon: lowest band for this 1 km square');
+    } else throw new Error('no band');
+  } catch (e) {
+    if (id === runId) { badge.textContent = 'Unknown'; badge.className = 'badge medium'; text.textContent = 'Radon data could not be loaded just now. Please try again.'; }
+  }
+}
+async function loadCoal(loc, id) {
+  const badge = el('coalBadge'), text = el('coalText');
+  badge.textContent = ''; text.textContent = 'Loading…';
+  if (!inBritain(loc)) { text.textContent = 'Coal mining data here only covers Great Britain.'; return; }
+  try {
+    const d = await nearestCoalEntry(loc.eastings, loc.northings, 1000);
+    if (id !== runId) return;
+    if (d === null) {
+      badge.textContent = 'None recorded'; badge.className = 'badge';
+      text.textContent = 'No coal mine entries are marked within about 1 km. Some old shafts were never recorded.';
+      setFact('coal', 'No recorded coal mine entries within about 1 km');
+    } else {
+      const near = d <= 250 ? '250 m' : d <= 500 ? '500 m' : '1 km';
+      badge.textContent = 'Within ' + near; badge.className = 'badge medium';
+      text.textContent = `At least one old coal shaft or tunnel entrance is marked within about ${near}. That is common in coalfield areas and does not mean a property is unsafe, but a buyer should ask their conveyancer about a coal mining search.`;
+      setFact('coal', `Recorded coal mine entry within about ${near}`);
+    }
+  } catch (e) {
+    if (id === runId) { badge.textContent = 'Unknown'; badge.className = 'badge medium'; text.textContent = 'Coal mining data could not be loaded just now. Please try again.'; }
+  }
+}
+async function loadPits(loc, id) {
+  const badge = el('pitBadge'), text = el('pitText'), list = el('pitList');
+  badge.textContent = ''; list.innerHTML = ''; text.textContent = 'Loading…';
+  if (!inBritain(loc)) { text.textContent = 'Mine and quarry data here only covers Great Britain.'; return; }
+  try {
+    const pits = await oldPits(loc.eastings, loc.northings, 1000);
+    if (id !== runId) return;
+    if (!pits.length) {
+      badge.textContent = 'None recorded'; badge.className = 'badge';
+      text.textContent = 'No mines or quarries are listed within about 1 km. Older or smaller workings may be missing.';
+      setFact('pits', 'No listed mines or quarries within about 1 km');
+      return;
+    }
+    const s = pits.length === 1 ? '' : 's', status = { C: 'closed', A: 'active', I: 'inactive', D: 'dormant' };
+    badge.textContent = `${pits.length} listed`; badge.className = 'badge medium';
+    text.textContent = `${pits.length} mine${s} or quarr${s ? 'ies' : 'y'} listed within about 1 km, past or present. These range from small surface pits to deeper workings, and this list doesn’t show which.`;
+    list.innerHTML = pits.slice(0, 5).map(p => `<li>${escapeHtml(p.name || 'Unnamed')}<br><span class="muted">about ${Math.max(50, Math.round(p.dist / 50) * 50)} m away${status[p.status] ? ' · ' + status[p.status] : ''}</span></li>`).join('') +
+      (pits.length > 5 ? `<li class="muted">Plus ${pits.length - 5} more, shown in purple on the map.</li>` : '');
+    setFact('pits', `${pits.length} mine${s} or quarr${s ? 'ies' : 'y'} listed within about 1 km, past or present`);
+    const k = Math.cos(loc.latitude * Math.PI / 180);
+    pitLayer = L.layerGroup(pits.map(p => L.circleMarker([loc.latitude + p.dN / 111320, loc.longitude + p.dE / (111320 * k)], { radius: 6, color: '#6b21a8', fillColor: '#c084fc', fillOpacity: 0.9, weight: 2 })
+      .bindPopup(escapeHtml(p.name || 'Unnamed') + '<br>Mine or quarry' + (status[p.status] ? ' (' + status[p.status] + ')' : '')))).addTo(map);
+  } catch (e) {
+    if (id === runId) { badge.textContent = 'Unknown'; badge.className = 'badge medium'; text.textContent = 'Mine and quarry data could not be loaded just now. Please try again.'; }
+  }
 }
 let map = null;
 let marker = null;
