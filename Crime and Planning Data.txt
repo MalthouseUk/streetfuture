@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreetFuture — See what’s coming to your street</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .container { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  header { text-align: center; margin-bottom: 2.5rem; }
+  h1 { font-size: 2.25rem; font-weight: 700; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .tagline { color: var(--muted); margin-top: 0.5rem; font-size: 1.05rem; }
+  .search-box { display: flex; gap: 0.5rem; margin: 1.5rem 0; }
+  input[type="text"] {
+    flex: 1; padding: 0.9rem 1.1rem; font-size: 1.05rem;
+    border-radius: 12px; border: 1px solid var(--border);
+    background: #0f172a; color: var(--text); outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  button {
+    padding: 0.9rem 1.4rem; font-size: 1.05rem; font-weight: 600;
+    border-radius: 12px; border: none; background: var(--accent);
+    color: #0f172a; cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .results { display: none; }
+  .results.show { display: block; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.25rem 1.4rem; margin-bottom: 1rem;
+  }
+  .card h2 { font-size: 1.15rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+  .badge {
+    display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px;
+    font-size: 0.8rem; font-weight: 600;
+  }
+  .badge.low { background: #14532d; color: var(--green); }
+  .badge.medium { background: #78350f; color: var(--amber); }
+  .badge.high { background: #7f1d1d; color: var(--red); }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .list { list-style: none; }
+  .list li { padding: 0.55rem 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; }
+  .list li:last-child { border-bottom: none; }
+  .error { color: var(--red); text-align: center; margin-top: 1rem; }
+  .loading { text-align: center; color: var(--muted); margin-top: 1.5rem; }
+  footer { margin-top: 3rem; text-align: center; color: var(--muted); font-size: 0.85rem; }
+  a { color: var(--accent); }
+  #map { height: 280px; border-radius: 12px; margin-top: 0.75rem; z-index: 1; }
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Street<span>Future</span></h1>
+    <p class="tagline">Plain-English view of what’s happening around a UK street</p>
+  </header>
+  <div class="search-box">
+    <input type="text" id="postcode" placeholder="Enter a UK postcode (e.g. SW1A 1AA)" autocomplete="off" />
+    <button id="searchBtn" onclick="search()">Look up</button>
+  </div>
+  <div id="loading" class="loading" style="display:none;">Looking up data…</div>
+  <div id="error" class="error"></div>
+  <div id="results" class="results">
+    <div class="card">
+      <h2>Location</h2>
+      <div id="location"></div>
+      <div id="map"></div>
+    </div>
+    <div class="card">
+      <h2>Crime <span id="crimeBadge" class="badge"></span></h2>
+      <div id="crimeSummary" class="muted"></div>
+      <ul id="crimeList" class="list"></ul>
+    </div>
+    <div class="card">
+      <h2>Planning &amp; constraints</h2>
+      <div id="planningSummary" class="muted"></div>
+      <ul id="planningList" class="list"></ul>
+    </div>
+  </div>
+  <footer>
+    Data from free public sources: postcodes.io, data.police.uk and planning.data.gov.uk.<br>
+    Crime locations are approximate. Planning data coverage varies by council.<br>
+    Built as an early MVP.
+  </footer>
+</div>
+<script>
+const postcodeInput = document.getElementById('postcode');
+const searchBtn = document.getElementById('searchBtn');
+const loading = document.getElementById('loading');
+const errorEl = document.getElementById('error');
+const results = document.getElementById('results');
+let map = null;
+let marker = null;
+postcodeInput.addEventListener('keypress', e => { if (e.key === 'Enter') search(); });
+async function search() {
+  const postcode = postcodeInput.value.trim().toUpperCase().replace(/\s+/g, '');
+  if (!postcode) return;
+  errorEl.textContent = '';
+  results.classList.remove('show');
+  loading.style.display = 'block';
+  searchBtn.disabled = true;
+  try {
+    const pcRes = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(postcode)}`);
+    if (!pcRes.ok) throw new Error('Postcode not found. Please check and try again.');
+    const pcData = await pcRes.json();
+    const loc = pcData.result;
+    const lat = loc.latitude;
+    const lng = loc.longitude;
+    document.getElementById('location').innerHTML = `<strong>${loc.postcode}</strong><br><span class="muted">${loc.admin_district || ''} · ${loc.region || loc.country || ''}</span>`;
+    if (!map) {
+      map = L.map('map').setView([lat, lng], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
+      }).addTo(map);
+    } else {
+      map.setView([lat, lng], 15);
+    }
+    if (marker) map.removeLayer(marker);
+    marker = L.marker([lat, lng]).addTo(map).bindPopup(`<strong>${loc.postcode}</strong>`).openPopup();
+    let crimeHtml = '';
+    let crimeCount = 0;
+    let sorted = [];
+    try {
+      const crimeRes = await fetch(`https://data.police.uk/api/crimes-street/all-crime?lat=${lat}&lng=${lng}`);
+      if (crimeRes.ok) {
+        const crimes = await crimeRes.json();
+        crimeCount = crimes.length;
+        const byCat = {};
+        crimes.forEach(c => { byCat[c.category] = (byCat[c.category] || 0) + 1; });
+        sorted = Object.entries(byCat).sort((a,b) => b[1]-a[1]).slice(0, 8);
+        crimeHtml = sorted.map(([cat, n]) => `<li>${formatCategory(cat)} — ${n}</li>`).join('');
+      }
+    } catch (e) {}
+    const crimeBadge = document.getElementById('crimeBadge');
+    const crimeSummary = document.getElementById('crimeSummary');
+    const crimeList = document.getElementById('crimeList');
+    if (crimeCount === 0) {
+      crimeBadge.textContent = 'Quiet';
+      crimeBadge.className = 'badge low';
+      crimeSummary.textContent = 'This area looks quiet. No street-level crimes were recorded nearby in the latest available month.';
+      crimeList.innerHTML = '';
+    } else {
+      const level = crimeCount < 15 ? 'Low' : crimeCount < 40 ? 'Average' : 'Busy';
+      const levelClass = crimeCount < 15 ? 'low' : crimeCount < 40 ? 'medium' : 'high';
+      crimeBadge.textContent = level;
+      crimeBadge.className = `badge ${levelClass}`;
+      const topCat = sorted && sorted.length ? formatCategory(sorted[0][0]) : null;
+      let summary = `There were ${crimeCount} street-level crimes recorded nearby in the latest month. `;
+      if (crimeCount < 15) {
+        summary += 'This is relatively low for a typical UK street.';
+      } else if (crimeCount < 40) {
+        summary += 'This is about average for many UK streets.';
+      } else {
+        summary += 'This is higher than most UK streets.';
+      }
+      if (topCat) {
+        summary += ` The most common type was ${topCat.toLowerCase()}.`;
+      }
+      crimeSummary.textContent = summary;
+      crimeList.innerHTML = crimeHtml;
+    }
+    let planningHtml = '';
+    try {
+      const planRes = await fetch(`https://www.planning.data.gov.uk/entity.json?latitude=${lat}&longitude=${lng}&limit=15`);
+      if (planRes.ok) {
+        const planData = await planRes.json();
+        const entities = planData.entities || planData || [];
+        if (Array.isArray(entities) && entities.length) {
+          planningHtml = entities.slice(0, 10).map(e => {
+            const name = e.name || e.reference || e.dataset || 'Planning item';
+            const dataset = e.dataset || '';
+            const status = e.status ? ` · ${e.status}` : '';
+            return `<li>${escapeHtml(name)}${status}<br><span class="muted">${escapeHtml(dataset)}</span></li>`;
+          }).join('');
+        }
+      }
+    } catch (e) {}
+    const planningSummary = document.getElementById('planningSummary');
+    const planningList = document.getElementById('planningList');
+    if (planningHtml) {
+      const count = (planningHtml.match(/<li>/g) || []).length;
+      planningSummary.textContent = count === 1 
+        ? 'There is 1 planning constraint or record near this location. This could affect what can be built or changed nearby.'
+        : `There are ${count} planning constraints or records near this location. These can affect what can be built or changed in the area.`;
+      planningList.innerHTML = planningHtml;
+    } else {
+      planningSummary.textContent = 'No planning constraints were found at this exact point. This doesn’t mean none exist nearby — coverage varies by council.';
+      planningList.innerHTML = '';
+    }
+    results.classList.add('show');
+  } catch (err) {
+    errorEl.textContent = err.message || 'Something went wrong. Please try again.';
+  } finally {
+    loading.style.display = 'none';
+    searchBtn.disabled = false;
+  }
+}
+function formatCategory(cat) { return cat.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase()); }
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+</script>
+</body>
+</html>
