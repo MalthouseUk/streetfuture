@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="See what could be built near any postcode in England, plus sold prices, crime, flood warnings and planning constraints. Free, no sign-up.">
 <title>StreetFuture — See what’s coming to your street</title>
 <style>
   :root {
@@ -53,9 +54,18 @@
     display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px;
     font-size: 0.8rem; font-weight: 600;
   }
+  .badge { background: var(--border); }
   .badge.low { background: #14532d; color: var(--green); }
   .badge.medium { background: #78350f; color: var(--amber); }
   .badge.high { background: #7f1d1d; color: var(--red); }
+  .badge:empty { display: none; }
+  .actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+  button.small { padding: 0.5rem 0.9rem; font-size: 0.9rem; background: var(--border); color: var(--text); }
+  @media print {
+    :root { --bg: #fff; --card: #fff; --text: #111; --muted: #444; --border: #bbb; }
+    .search-box, .actions { display: none; }
+    .card { break-inside: avoid; }
+  }
   .muted { color: var(--muted); font-size: 0.9rem; }
   .list { list-style: none; }
   .list li { padding: 0.55rem 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; }
@@ -73,7 +83,7 @@
 <div class="container">
   <header>
     <h1>Street<span>Future</span></h1>
-    <p class="tagline">Plain-English view of what’s happening around a UK street</p>
+    <p class="tagline">See what could be built near you, plus prices, crime and flood warnings</p>
   </header>
   <div class="search-box">
     <input type="text" id="postcode" placeholder="Enter a UK postcode (e.g. SW1A 1AA)" autocomplete="off" />
@@ -86,6 +96,17 @@
       <h2>Location</h2>
       <div id="location"></div>
       <div id="map"></div>
+      <div class="actions"><button class="small" id="shareBtn" onclick="shareReport()">Share</button><button class="small" onclick="window.print()">Print or save PDF</button></div>
+    </div>
+    <div class="card">
+      <h2>What could be built nearby <span id="sitesBadge" class="badge medium"></span></h2>
+      <div id="sitesSummary" class="muted"></div>
+      <ul id="sitesList" class="list"></ul>
+    </div>
+    <div class="card">
+      <h2>Sold prices <span id="priceBadge" class="badge"></span></h2>
+      <div id="priceSummary" class="muted"></div>
+      <ul id="priceList" class="list"></ul>
     </div>
     <div class="card">
       <h2>Crime <span id="crimeBadge" class="badge"></span></h2>
@@ -100,11 +121,13 @@
     <div class="card">
       <h2>Flood risk <span id="floodBadge" class="badge"></span></h2>
       <div id="floodSummary" class="muted"></div>
+      <div id="floodLive" class="muted" style="margin-top:0.5rem"></div>
     </div>
   </div>
   <footer>
-    Data from free public sources: postcodes.io, data.police.uk, planning.data.gov.uk and Environment Agency.<br>
-    Crime locations are approximate. Planning data coverage varies by council.<br>
+    Contains public sector information licensed under the Open Government Licence v3.0, from data.police.uk, planning.data.gov.uk, postcodes.io and the Environment Agency.<br>
+    Contains HM Land Registry data © Crown copyright and database right 2026.<br>
+    A guide only, not a property survey or legal search. Coverage varies by council and police force.<br>
     Built as an early MVP.
   </footer>
 </div>
@@ -114,6 +137,129 @@ const searchBtn = document.getElementById('searchBtn');
 const loading = document.getElementById('loading');
 const errorEl = document.getElementById('error');
 const results = document.getElementById('results');
+const CONSTRAINTS = {
+  'conservation-area': 'Conservation area',
+  'listed-building': 'Listed building',
+  'listed-building-outline': 'Listed building',
+  'article-4-direction-area': 'Article 4 direction (some building rights removed)',
+  'green-belt': 'Green belt',
+  'flood-risk-zone': 'Flood risk zone',
+  'tree-preservation-zone': 'Tree preservation zone',
+  'scheduled-monument': 'Scheduled monument',
+  'site-of-special-scientific-interest': 'Site of special scientific interest',
+  'ancient-woodland': 'Ancient woodland',
+  'area-of-outstanding-natural-beauty': 'National Landscape (AONB)'
+};
+// ---- What could be built, sold prices, live flood warnings ----
+let runId = 0;
+let siteLayer = null;
+const el = id => document.getElementById(id);
+const gbp = n => '£' + Math.round(n).toLocaleString('en-GB');
+const niceDate = d => new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+const miles = m => m < 160 ? 'under 0.1 miles' : (m / 1609.34).toFixed(1) + ' miles';
+async function getJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function metresBetween(aLat, aLng, bLat, bLng) {
+  const k = Math.PI / 180, x = (bLng - aLng) * k * Math.cos((aLat + bLat) / 2 * k), y = (bLat - aLat) * k;
+  return Math.sqrt(x * x + y * y) * 6371000;
+}
+function loadExtras(loc) {
+  const id = ++runId;
+  return Promise.all([loadSites(loc, id), loadPrices(loc, id), loadWarnings(loc, id)]);
+}
+async function loadSites(loc, id) {
+  const badge = el('sitesBadge'), summary = el('sitesSummary'), list = el('sitesList');
+  badge.textContent = ''; list.innerHTML = ''; summary.textContent = 'Loading…';
+  if (siteLayer) { siteLayer.remove(); siteLayer = null; }
+  if (loc.country !== 'England') { summary.textContent = 'Housing site data here only covers England.'; return; }
+  try {
+    const lat = loc.latitude, lng = loc.longitude, R = 1609;
+    const dy = R / 111320, dx = dy / Math.cos(lat * Math.PI / 180);
+    const ring = [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a, b]) => (lng + a * dx).toFixed(5) + ' ' + (lat + b * dy).toFixed(5)).join(',');
+    const data = await getJson('https://www.planning.data.gov.uk/entity.json?dataset=brownfield-land&limit=300&geometry_relation=intersects&geometry=' + encodeURIComponent('POLYGON((' + ring + '))'));
+    if (id !== runId) return;
+    const sites = (data.entities || []).filter(s => !s['end-date']).map(s => {
+      const p = /POINT \(([-\d.]+) ([-\d.]+)\)/.exec(s.point || '');
+      if (!p) return null;
+      const homes = Number(s['maximum-net-dwellings'] || s['minimum-net-dwellings'] || 0);
+      return { lat: +p[2], lng: +p[1], homes, address: s['site-address'] || s.name || 'Unnamed site', status: s['planning-permission-status'],
+        entered: s['entry-date'], dist: metresBetween(lat, lng, +p[2], +p[1]) };
+    }).filter(s => s && s.dist <= R).sort((a, b) => a.dist - b.dist);
+    if (!sites.length) {
+      summary.textContent = 'No sites on the council’s brownfield register were found within a mile. Other developments may still be planned, so check the council’s planning website too.';
+      return;
+    }
+    const homes = sites.reduce((t, s) => t + s.homes, 0);
+    const label = { 'permissioned': 'Has permission', 'not-permissioned': 'No permission yet', 'pending-decision': 'Decision pending' };
+    badge.textContent = sites.length + (sites.length === 1 ? ' site' : ' sites');
+    summary.textContent = `${sites.length} site${sites.length === 1 ? ' is' : 's are'} listed by the council as suitable for housing within a mile` +
+      (homes ? `, with room for up to about ${homes.toLocaleString('en-GB')} homes. ` : '. ') +
+      'Some may already be built, and some may never be.';
+    list.innerHTML = sites.slice(0, 8).map(s => `<li>${escapeHtml(s.address)}<br><span class="muted">${miles(s.dist)} away${s.homes ? ' · up to ' + s.homes + (s.homes === 1 ? ' home' : ' homes') : ''} · ${label[s.status] || 'Permission not stated'}${s.entered ? ' · listed ' + niceDate(s.entered) : ''}</span></li>`).join('') +
+      (sites.length > 8 ? `<li class="muted">Plus ${sites.length - 8} more, shown on the map.</li>` : '');
+    siteLayer = L.layerGroup(sites.map(s => L.circleMarker([s.lat, s.lng], { radius: 7, color: '#b45309', fillColor: '#fbbf24', fillOpacity: 0.9, weight: 2 })
+      .bindPopup(escapeHtml(s.address) + (s.homes ? '<br>Up to ' + s.homes + (s.homes === 1 ? ' home' : ' homes') : '')))).addTo(map);
+  } catch (e) {
+    if (id === runId) summary.textContent = 'Housing site data could not be loaded just now. Please try again.';
+  }
+}
+async function loadPrices(loc, id) {
+  const badge = el('priceBadge'), summary = el('priceSummary'), list = el('priceList');
+  badge.textContent = ''; list.innerHTML = ''; summary.textContent = 'Loading…';
+  if (loc.country !== 'England' && loc.country !== 'Wales') { summary.textContent = 'Sold prices here only cover England and Wales.'; return; }
+  try {
+    const near = await getJson(`https://api.postcodes.io/postcodes/${encodeURIComponent(loc.postcode)}/nearest?radius=400&limit=30`);
+    const codes = (near.result || []).map(p => p.postcode).filter(p => /^[A-Z0-9 ]+$/.test(p));
+    if (!codes.length) codes.push(loc.postcode);
+    const q = `PREFIX lrppi: <http://landregistry.data.gov.uk/def/ppi/> PREFIX lrcommon: <http://landregistry.data.gov.uk/def/common/>
+SELECT DISTINCT ?t ?paon ?saon ?street ?amount ?date WHERE { VALUES ?pc {${codes.map(c => '"' + c + '"').join(' ')}}
+?a lrcommon:postcode ?pc. ?t lrppi:propertyAddress ?a; lrppi:pricePaid ?amount; lrppi:transactionDate ?date; lrppi:transactionCategory lrppi:standardPricePaidTransaction.
+OPTIONAL{?a lrcommon:paon ?paon} OPTIONAL{?a lrcommon:saon ?saon} OPTIONAL{?a lrcommon:street ?street}} ORDER BY DESC(?date) LIMIT 200`;
+    const data = await getJson('https://landregistry.data.gov.uk/landregistry/query?output=json&query=' + encodeURIComponent(q));
+    if (id !== runId) return;
+    const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+    const sales = data.results.bindings.map(b => ({ price: +b.amount.value, date: b.date.value,
+      address: title([b.saon, b.paon, b.street].filter(Boolean).map(v => v.value).join(' ')) }));
+    if (!sales.length) { summary.textContent = 'No sales were found in the closest postcodes.'; return; }
+    const cutoff = new Date(); cutoff.setFullYear(cutoff.getFullYear() - 2);
+    const recent = sales.filter(s => new Date(s.date) >= cutoff).map(s => s.price).sort((a, b) => a - b);
+    if (recent.length >= 5) {
+      const m = recent.length >> 1, median = recent.length % 2 ? recent[m] : (recent[m - 1] + recent[m]) / 2;
+      badge.textContent = gbp(median) + ' median';
+      summary.textContent = `Half of the ${recent.length} homes sold close by in the last two years went for more than ${gbp(median)}, and half for less. This mixes all sizes and types of home.`;
+    } else {
+      summary.textContent = 'There have been too few recent sales close by to give a typical price. The latest sales are below.';
+    }
+    list.innerHTML = sales.slice(0, 6).map(s => `<li>${escapeHtml(s.address)} — ${gbp(s.price)}<br><span class="muted">${niceDate(s.date)}</span></li>`).join('');
+  } catch (e) {
+    if (id === runId) summary.textContent = 'Sold prices could not be loaded just now. Please try again.';
+  }
+}
+async function loadWarnings(loc, id) {
+  const box = el('floodLive');
+  box.textContent = '';
+  if (loc.country !== 'England') return;
+  try {
+    const data = await getJson(`https://environment.data.gov.uk/flood-monitoring/id/floods?lat=${loc.latitude}&long=${loc.longitude}&dist=5`);
+    if (id !== runId) return;
+    const active = (data.items || []).filter(w => w.severityLevel <= 3);
+    box.innerHTML = active.length
+      ? '<strong>In force now within 5 km:</strong> ' + active.slice(0, 5).map(w => escapeHtml(w.severity + ': ' + w.description)).join('; ')
+      : 'No flood alerts or warnings are in force within 5 km right now.';
+  } catch (e) {
+    if (id === runId) box.textContent = 'Live flood warnings could not be loaded. Check gov.uk/check-flooding.';
+  }
+}
+async function shareReport() {
+  const btn = el('shareBtn');
+  try {
+    if (navigator.share) await navigator.share({ title: document.title, url: location.href });
+    else { await navigator.clipboard.writeText(location.href); btn.textContent = 'Link copied'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
+  } catch (e) {}
+}
 let map = null;
 let marker = null;
 postcodeInput.addEventListener('keypress', e => { if (e.key === 'Enter') search(); });
@@ -144,7 +290,7 @@ async function search() {
     if (marker) map.removeLayer(marker);
     marker = L.marker([lat, lng]).addTo(map).bindPopup(`<strong>${loc.postcode}</strong>`).openPopup();
     let crimeHtml = '';
-    let crimeCount = 0;
+    let crimeCount = null;
     let sorted = [];
     try {
       const crimeRes = await fetch(`https://data.police.uk/api/crimes-street/all-crime?lat=${lat}&lng=${lng}`);
@@ -160,25 +306,21 @@ async function search() {
     const crimeBadge = document.getElementById('crimeBadge');
     const crimeSummary = document.getElementById('crimeSummary');
     const crimeList = document.getElementById('crimeList');
-    if (crimeCount === 0) {
-      crimeBadge.textContent = 'Quiet';
+    if (crimeCount === null) {
+      crimeBadge.textContent = 'Unknown';
+      crimeBadge.className = 'badge medium';
+      crimeSummary.textContent = 'Crime data could not be loaded just now. Please try again.';
+      crimeList.innerHTML = '';
+    } else if (crimeCount === 0) {
+      crimeBadge.textContent = 'None recorded';
       crimeBadge.className = 'badge low';
-      crimeSummary.textContent = 'This area looks quiet. No street-level crimes were recorded nearby in the latest available month.';
+      crimeSummary.textContent = 'No street-level crimes were recorded within about a mile in the latest available month. Some police forces publish incomplete data.';
       crimeList.innerHTML = '';
     } else {
-      const level = crimeCount < 15 ? 'Low' : crimeCount < 40 ? 'Average' : 'Busy';
-      const levelClass = crimeCount < 15 ? 'low' : crimeCount < 40 ? 'medium' : 'high';
-      crimeBadge.textContent = level;
-      crimeBadge.className = `badge ${levelClass}`;
-      const topCat = sorted && sorted.length ? formatCategory(sorted[0][0]) : null;
-      let summary = `There were ${crimeCount} street-level crimes recorded nearby in the latest month. `;
-      if (crimeCount < 15) {
-        summary += 'This is relatively low for a typical UK street.';
-      } else if (crimeCount < 40) {
-        summary += 'This is about average for many UK streets.';
-      } else {
-        summary += 'This is higher than most UK streets.';
-      }
+      crimeBadge.textContent = `${crimeCount} recorded`;
+      crimeBadge.className = 'badge';
+      const topCat = sorted.length ? formatCategory(sorted[0][0]) : null;
+      let summary = `${crimeCount} street-level crime${crimeCount === 1 ? ' was' : 's were'} recorded within about a mile in the latest month. Town and city centres usually have higher counts, and some police forces publish incomplete data.`;
       if (topCat) {
         summary += ` The most common type was ${topCat.toLowerCase()}.`;
       }
@@ -186,15 +328,17 @@ async function search() {
       crimeList.innerHTML = crimeHtml;
     }
     let planningHtml = '';
+    let planningOk = false;
     try {
-      const planRes = await fetch(`https://www.planning.data.gov.uk/entity.json?latitude=${lat}&longitude=${lng}&limit=15`);
+      const planRes = await fetch(`https://www.planning.data.gov.uk/entity.json?latitude=${lat}&longitude=${lng}&limit=50&${Object.keys(CONSTRAINTS).map(d => 'dataset=' + d).join('&')}`);
       if (planRes.ok) {
         const planData = await planRes.json();
+        planningOk = true;
         const entities = planData.entities || planData || [];
         if (Array.isArray(entities) && entities.length) {
           planningHtml = entities.slice(0, 10).map(e => {
             const name = e.name || e.reference || e.dataset || 'Planning item';
-            const dataset = e.dataset || '';
+            const dataset = CONSTRAINTS[e.dataset] || e.dataset || '';
             const status = e.status ? ` · ${e.status}` : '';
             return `<li>${escapeHtml(name)}${status}<br><span class="muted">${escapeHtml(dataset)}</span></li>`;
           }).join('');
@@ -206,11 +350,15 @@ async function search() {
     if (planningHtml) {
       const count = (planningHtml.match(/<li>/g) || []).length;
       planningSummary.textContent = count === 1 
-        ? 'There is 1 planning constraint or record near this location. This could affect what can be built or changed nearby.'
-        : `There are ${count} planning constraints or records near this location. These can affect what can be built or changed in the area.`;
+        ? 'There is 1 planning constraint recorded at this location. This could affect what can be built or changed nearby.'
+        : `There are ${count} planning constraints recorded at this location. These can affect what can be built or changed in the area.`;
       planningList.innerHTML = planningHtml;
     } else {
-      planningSummary.textContent = 'No planning constraints were found at this exact point. This doesn’t mean none exist nearby — coverage varies by council.';
+      planningSummary.textContent = loc.country !== 'England'
+        ? 'Planning data here only covers England.'
+        : !planningOk
+        ? 'Planning data could not be loaded just now. Please try again.'
+        : 'No planning constraints were found at this exact point. This doesn’t mean none exist nearby — coverage varies by council.';
       planningList.innerHTML = '';
     }
     let floodCount = null;
@@ -230,17 +378,20 @@ async function search() {
         ? 'Flood data here only covers England. Please check your national flood risk service.'
         : 'Flood data could not be loaded just now. Please try again, or check the Environment Agency website.';
     } else if (floodCount === 0) {
-      floodBadge.textContent = 'Low';
+      floodBadge.textContent = 'No warning areas';
       floodBadge.className = 'badge low';
-      floodSummary.textContent = 'No flood warning areas found within 2 km. This suggests lower current flood risk, but check the official long-term flood risk service for full details.';
+      floodSummary.textContent = 'No flood warning areas found within 2 km. This is not a full flood risk assessment. Check the official long-term flood risk service for the property itself.';
     } else {
-      const level = floodCount < 3 ? 'Medium' : 'Higher';
-      const levelClass = floodCount < 3 ? 'medium' : 'high';
-      floodBadge.textContent = level;
-      floodBadge.className = `badge ${levelClass}`;
-      floodSummary.textContent = `${floodCount} flood warning area${floodCount > 1 ? 's' : ''} found within 2 km. This means the area is monitored for flooding. Check current warnings on the Environment Agency website.`;
+      floodBadge.textContent = `${floodCount} warning area${floodCount > 1 ? 's' : ''}`;
+      floodBadge.className = 'badge medium';
+      floodSummary.textContent = `${floodCount} flood warning area${floodCount > 1 ? 's' : ''} found within 2 km. This means parts of the area are monitored for flooding, not that this street will flood. Check current warnings on the Environment Agency website.`;
     }
     results.classList.add('show');
+    map.invalidateSize();
+    map.setView([lat, lng], 14);
+    history.replaceState(null, '', '#' + loc.postcode.replace(' ', '-'));
+    document.title = loc.postcode + ' — StreetFuture';
+    loadExtras(loc);
   } catch (err) {
     errorEl.textContent = err.message || 'Something went wrong. Please try again.';
   } finally {
@@ -253,6 +404,8 @@ function escapeHtml(str) {
   if (!str) return '';
   return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 }
+const linked = decodeURIComponent(location.hash.slice(1)).replace('-', ' ');
+if (/^[A-Z0-9 ]{5,8}$/i.test(linked)) { postcodeInput.value = linked; search(); }
 </script>
 </body>
 </html>
